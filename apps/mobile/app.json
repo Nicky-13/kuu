@@ -1,0 +1,43 @@
+{
+  "expo": {
+    "name": "Kuu",
+    "slug": "kuu",
+    "scheme": "kuu",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#183880"
+    },
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.kuu.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#183880"
+      },
+      "package": "com.kuu.app"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": ["expo-router", "expo-image-picker", ["expo-notifications", { "color": "#1d5aa8" }]],
+    "extra": {
+      "router": {
+        "origin": false
+      },
+      "eas": {
+        "projectId": "3480b2b5-a8cc-4c93-9431-4b6edd2b3c16"
+      }
+    },
+    "owner": "kuu3"
+  }
+}

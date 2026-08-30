@@ -1,0 +1,24 @@
+{
+  "name": "revo-fix",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "mobile": "npm run start --workspace=@revo-fix/mobile",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@react-native/js-polyfills": "0.74.87",
+    "metro": "0.80.12"
+  },
+  "overrides": {
+    "expo-font": "~12.0.10"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

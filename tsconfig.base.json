@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "moduleResolution": "bundler",
+    "jsx": "react-native",
+    "baseUrl": ".",
+    "paths": {
+      "@revo-fix/shared": ["packages/shared/src/index.ts"],
+      "@revo-fix/shared/*": ["packages/shared/src/*"]
+    }
+  }
+}
