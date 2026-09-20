@@ -3,7 +3,8 @@ import { SERVICE_CATEGORIES, SUPPORT_CONTACT, submitNrcSchema, type ServiceCateg
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, View } from 'react-native';
+import { alert } from '../../src/lib/alert';
 import { AvatarPicker } from '../../src/components/AvatarPicker';
 import { DeleteAccountSection } from '../../src/components/DeleteAccountSection';
 import { LanguageSwitch } from '../../src/components/LanguageSwitch';
@@ -20,7 +21,7 @@ export default function WorkerProfile() {
   const { callSupport, emailSupport } = useSupportContact();
 
   const handleSignOut = () => {
-    Alert.alert(t('common.signOutConfirmTitle'), t('common.signOutConfirmMessage'), [
+    alert(t('common.signOutConfirmTitle'), t('common.signOutConfirmMessage'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('common.signOut'),
@@ -34,7 +35,7 @@ export default function WorkerProfile() {
   };
 
   return (
-    <ScrollView className="flex-1 bg-white" contentContainerStyle={{ padding: 20, paddingTop: 60 }}>
+    <ScrollView className="flex-1 bg-cream" contentContainerStyle={{ padding: 20, paddingTop: 60 }}>
       <View className="mb-6 items-center">
         <AvatarPicker avatarUrl={profile?.avatar_url} fallbackLetter={(profile?.full_name ?? '?').charAt(0).toUpperCase()} />
         <Text className="mt-3 text-xl font-bold text-gray-900">{profile?.full_name ?? t('common.loading')}</Text>
@@ -57,6 +58,19 @@ export default function WorkerProfile() {
         </Pressable>
         <Pressable onPress={emailSupport} className="flex-row items-center justify-between py-3 active:opacity-70">
           <Row icon="mail-outline" label={t('profile.emailSupport')} value={SUPPORT_CONTACT.email} bare />
+        </Pressable>
+        <Pressable
+          onPress={() => router.push('/feedback')}
+          className="flex-row items-center justify-between py-3 active:opacity-70"
+        >
+          <View className="flex-1 flex-row items-center">
+            <Ionicons name="chatbox-ellipses-outline" size={18} color="#6b7280" />
+            <View className="ml-2 flex-1">
+              <Text className="text-base text-gray-700">{t('profile.feedbackLink')}</Text>
+              <Text className="text-xs text-gray-400">{t('profile.feedbackLinkSubtitle')}</Text>
+            </View>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color="#9ca3af" />
         </Pressable>
       </Section>
 
@@ -94,22 +108,22 @@ function AccountSection() {
 
   const handleSave = () => {
     if (!fullName.trim()) {
-      Alert.alert(t('profile.couldNotUpdateProfile'), t('validation.fullNameRequired'));
+      alert(t('profile.couldNotUpdateProfile'), t('validation.fullNameRequired'));
       return;
     }
     if (skills.length === 0) {
-      Alert.alert(t('profile.couldNotUpdateProfile'), t('validation.skillsRequired'));
+      alert(t('profile.couldNotUpdateProfile'), t('validation.skillsRequired'));
       return;
     }
     updateProfile.mutate(
       { fullName: fullName.trim() },
-      { onError: (error) => Alert.alert(t('profile.couldNotUpdateProfile'), error.message) }
+      { onError: (error) => alert(t('profile.couldNotUpdateProfile'), error.message) }
     );
     updateWorkerProfile.mutate(
       { skills },
       {
         onSuccess: () => setIsEditing(false),
-        onError: (error) => Alert.alert(t('profile.couldNotUpdateProfile'), error.message),
+        onError: (error) => alert(t('profile.couldNotUpdateProfile'), error.message),
       }
     );
   };
@@ -117,7 +131,7 @@ function AccountSection() {
   const toggleAvailability = () => {
     updateWorkerProfile.mutate(
       { isAvailable: !workerProfile?.is_available },
-      { onError: (error) => Alert.alert(t('profile.couldNotUpdateProfile'), error.message) }
+      { onError: (error) => alert(t('profile.couldNotUpdateProfile'), error.message) }
     );
   };
 
@@ -261,7 +275,7 @@ function NrcVerificationSection() {
   const pickPhoto = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert(t('newJob.permissionNeededTitle'), t('newJob.permissionNeededMessage'));
+      alert(t('newJob.permissionNeededTitle'), t('newJob.permissionNeededMessage'));
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({ quality: 0.7, allowsEditing: true });
@@ -287,7 +301,7 @@ function NrcVerificationSection() {
       { nrcNumber: result.data.nrcNumber, photoUri: photoUri ?? undefined },
       {
         onSuccess: () => setIsEditing(false),
-        onError: (error) => Alert.alert(t('profile.couldNotSubmitNrc'), error.message),
+        onError: (error) => alert(t('profile.couldNotSubmitNrc'), error.message),
       }
     );
   };
@@ -392,7 +406,7 @@ function Section({ title, action, children }: { title: string; action?: React.Re
         <Text className="text-sm font-semibold uppercase tracking-wide text-gray-400">{title}</Text>
         {action}
       </View>
-      <View className="rounded-2xl border border-gray-100 bg-gray-50 px-4">{children}</View>
+      <View className="rounded-3xl bg-white shadow-sm shadow-gray-300 px-4">{children}</View>
     </View>
   );
 }

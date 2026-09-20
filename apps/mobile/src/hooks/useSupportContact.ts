@@ -1,5 +1,6 @@
 import { SUPPORT_CONTACT } from '@revo-fix/shared';
-import { Alert, Linking } from 'react-native';
+import { Linking } from 'react-native';
+import { alert } from '../lib/alert';
 import { useLocale } from './useLocale';
 
 /**
@@ -18,7 +19,7 @@ export function useSupportContact() {
       if (!(await Linking.canOpenURL(url))) throw new Error('tel not supported');
       await Linking.openURL(url);
     } catch {
-      Alert.alert(t('profile.couldNotCall'), t('profile.couldNotCallMessage', { phone: SUPPORT_CONTACT.phone }));
+      alert(t('profile.couldNotCall'), t('profile.couldNotCallMessage', { phone: SUPPORT_CONTACT.phone }));
     }
   };
 
@@ -28,7 +29,7 @@ export function useSupportContact() {
       if (!(await Linking.canOpenURL(url))) throw new Error('mailto not supported');
       await Linking.openURL(url);
     } catch {
-      Alert.alert(t('profile.couldNotEmail'), t('profile.couldNotEmailMessage', { email: SUPPORT_CONTACT.email }));
+      alert(t('profile.couldNotEmail'), t('profile.couldNotEmailMessage', { email: SUPPORT_CONTACT.email }));
     }
   };
 

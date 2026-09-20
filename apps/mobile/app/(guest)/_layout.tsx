@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
+import { FloatingTabBar } from '../../src/components/FloatingTabBar';
 import { useLocale } from '../../src/hooks/useLocale';
 
 export default function GuestTabsLayout() {
@@ -7,6 +8,7 @@ export default function GuestTabsLayout() {
 
   return (
     <Tabs
+      tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: '#1d5aa8',
@@ -15,6 +17,13 @@ export default function GuestTabsLayout() {
     >
       <Tabs.Screen
         name="index"
+        options={{
+          title: t('tabs.home'),
+          tabBarIcon: ({ color, size }) => <Ionicons name="home-outline" size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="jobs"
         options={{
           title: t('tabs.jobs'),
           tabBarIcon: ({ color, size }) => <Ionicons name="briefcase-outline" size={size} color={color} />,

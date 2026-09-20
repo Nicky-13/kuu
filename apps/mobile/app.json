@@ -12,10 +12,18 @@
       "resizeMode": "contain",
       "backgroundColor": "#183880"
     },
-    "assetBundlePatterns": ["**/*"],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.kuu.app"
+      "bundleIdentifier": "com.kuu.app",
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        },
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -26,16 +34,30 @@
     },
     "web": {
       "bundler": "metro",
-      "output": "static",
+      "output": "single",
       "favicon": "./assets/favicon.png"
     },
-    "plugins": ["expo-router", "expo-image-picker", ["expo-notifications", { "color": "#1d5aa8" }]],
+    "plugins": [
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#1d5aa8"
+        }
+      ]
+    ],
     "extra": {
       "router": {
         "origin": false
       },
       "eas": {
-        "projectId": "3480b2b5-a8cc-4c93-9431-4b6edd2b3c16"
+        "projectId": "c662afb3-feee-45b4-8f09-52f392a5f814"
       }
     },
     "owner": "kuu3"

@@ -10,6 +10,8 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Image, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { Text } from './LocalizedText';
+import { Reveal } from './Reveal';
+import { SERVICE_CATEGORY_COLORS } from '../lib/categoryColors';
 import { useTechnicians } from '../hooks/useDirectory';
 import { useLocale } from '../hooks/useLocale';
 
@@ -26,8 +28,8 @@ export function TechnicianDirectory({ headerAction }: { headerAction?: React.Rea
   const { data: technicians, isLoading, isRefetching, refetch } = useTechnicians(category ?? undefined, township ?? undefined);
 
   return (
-    <View className="flex-1 bg-white">
-      <View className="border-b border-gray-100 px-5 pb-4 pt-16">
+    <View className="flex-1 bg-cream">
+      <View className="px-5 pb-3 pt-16">
         <View className="flex-row items-start justify-between">
           <View className="flex-1 pr-3">
             <Text className="text-2xl font-bold text-gray-900">{t('directory.title')}</Text>
@@ -91,7 +93,11 @@ export function TechnicianDirectory({ headerAction }: { headerAction?: React.Rea
             </View>
           ) : null
         }
-        renderItem={({ item }) => <TechnicianCard technician={item} />}
+        renderItem={({ item, index }) => (
+          <Reveal index={index}>
+            <TechnicianCard technician={item} />
+          </Reveal>
+        )}
       />
     </View>
   );
@@ -111,8 +117,8 @@ function CategoryChip({
   return (
     <Pressable
       onPress={onPress}
-      className={`mr-2 flex-row items-center rounded-full px-4 py-2.5 active:opacity-80 ${
-        isActive ? 'bg-brand-500' : 'bg-gray-100'
+      className={`mr-2 flex-row items-center rounded-full px-4 py-2.5 shadow-sm shadow-gray-300 active:opacity-80 ${
+        isActive ? 'bg-brand-500' : 'bg-white'
       }`}
     >
       {icon ? (
@@ -128,7 +134,7 @@ function TownshipChip({ label, isActive, onPress }: { label: string; isActive: b
     <Pressable
       onPress={onPress}
       className={`mr-2 rounded-full border px-3 py-1.5 active:opacity-80 ${
-        isActive ? 'border-brand-500 bg-brand-50' : 'border-gray-200 bg-white'
+        isActive ? 'border-brand-500 bg-brand-50' : 'border-transparent bg-white/70'
       }`}
     >
       <Text className={`text-xs ${isActive ? 'font-semibold text-brand-700' : 'text-gray-600'}`}>{label}</Text>
@@ -140,58 +146,62 @@ function TechnicianCard({ technician }: { technician: TechnicianDirectoryEntry }
   const { t } = useLocale();
   const visibleSkills = technician.skills.slice(0, 3);
   const overflowCount = technician.skills.length - visibleSkills.length;
+  const primary = SERVICE_CATEGORY_COLORS[technician.skills[0] as ServiceCategoryId];
 
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/technician/[id]', params: { id: technician.id } })}
-      className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm shadow-gray-200 active:opacity-90"
+      className="flex-row items-center rounded-3xl bg-white p-3.5 shadow-sm shadow-gray-300 active:opacity-90"
     >
-      <View className="flex-row items-start">
-        <View className="h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-brand-100">
-          {technician.profile.avatar_url ? (
-            <Image source={{ uri: technician.profile.avatar_url }} className="h-14 w-14" />
-          ) : (
-            <Text className="text-xl font-bold text-brand-700">{technician.profile.full_name.charAt(0).toUpperCase()}</Text>
-          )}
-        </View>
-
-        <View className="ml-3 flex-1">
-          <View className="flex-row items-center justify-between">
-            <View className="flex-shrink flex-row items-center pr-2">
-              <Text className="flex-shrink text-base font-semibold text-gray-900" numberOfLines={1}>
-                {technician.profile.full_name}
-              </Text>
-              <Ionicons name="checkmark-circle" size={15} color="#1d5aa8" style={{ marginLeft: 4 }} />
-            </View>
-            {technician.rating_avg != null ? (
-              <View className="flex-row items-center rounded-full bg-amber-50 px-2 py-0.5">
-                <Ionicons name="star" size={12} color="#f59e0b" />
-                <Text className="ml-1 text-xs font-semibold text-amber-700">{Number(technician.rating_avg).toFixed(1)}</Text>
-              </View>
-            ) : null}
-          </View>
-
-          <View className="mt-1.5 flex-row flex-wrap gap-1">
-            {visibleSkills.map((skillId) => (
-              <View key={skillId} className="rounded-full bg-gray-100 px-2 py-0.5">
-                <Text className="text-xs font-medium text-gray-600">{t(`serviceCategory.${skillId as ServiceCategoryId}`)}</Text>
-              </View>
-            ))}
-            {overflowCount > 0 ? (
-              <View className="rounded-full bg-gray-100 px-2 py-0.5">
-                <Text className="text-xs font-medium text-gray-500">+{overflowCount}</Text>
-              </View>
-            ) : null}
-          </View>
-        </View>
+      <View className={`h-16 w-16 items-center justify-center overflow-hidden rounded-2xl ${primary?.bg ?? 'bg-brand-50'}`}>
+        {technician.profile.avatar_url ? (
+          <Image source={{ uri: technician.profile.avatar_url }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+        ) : (
+          <Text className="text-2xl font-bold" style={{ color: primary?.fg ?? '#12386c' }}>
+            {technician.profile.full_name.charAt(0).toUpperCase()}
+          </Text>
+        )}
       </View>
 
-      <View className="mt-3 flex-row items-center justify-between border-t border-gray-50 pt-3">
-        <Text className="text-xs text-gray-400">{t('directory.jobsCompleted', { count: technician.total_jobs ?? 0 })}</Text>
-        <View className="flex-row items-center">
-          <Text className="text-xs font-semibold text-brand-600">{t('directory.viewProfile')}</Text>
-          <Ionicons name="chevron-forward" size={14} color="#1d5aa8" style={{ marginLeft: 2 }} />
+      <View className="ml-3.5 flex-1">
+        <View className="flex-row items-center justify-between">
+          <View className="flex-shrink flex-row items-center pr-2">
+            <Text className="flex-shrink text-base font-bold text-gray-900" numberOfLines={1}>
+              {technician.profile.full_name}
+            </Text>
+            <Ionicons name="checkmark-circle" size={15} color="#1d5aa8" style={{ marginLeft: 4 }} />
+          </View>
+          {technician.rating_avg != null ? (
+            <View className="flex-row items-center rounded-full bg-amber-50 px-2 py-0.5">
+              <Ionicons name="star" size={12} color="#f59e0b" />
+              <Text className="ml-1 text-xs font-bold text-amber-700">{Number(technician.rating_avg).toFixed(1)}</Text>
+            </View>
+          ) : null}
         </View>
+
+        <View className="mt-1.5 flex-row flex-wrap gap-1">
+          {visibleSkills.map((skillId) => {
+            const colors = SERVICE_CATEGORY_COLORS[skillId as ServiceCategoryId];
+            return (
+              <View key={skillId} className={`rounded-full px-2 py-0.5 ${colors?.bg ?? 'bg-gray-100'}`}>
+                <Text className="text-xs font-semibold" style={{ color: colors?.fg ?? '#4b5563' }}>
+                  {t(`serviceCategory.${skillId as ServiceCategoryId}`)}
+                </Text>
+              </View>
+            );
+          })}
+          {overflowCount > 0 ? (
+            <View className="rounded-full bg-gray-100 px-2 py-0.5">
+              <Text className="text-xs font-medium text-gray-500">+{overflowCount}</Text>
+            </View>
+          ) : null}
+        </View>
+
+        <Text className="mt-1.5 text-xs text-gray-400">{t('directory.jobsCompleted', { count: technician.total_jobs ?? 0 })}</Text>
+      </View>
+
+      <View className="ml-2 h-9 w-9 items-center justify-center rounded-full bg-brand-500">
+        <Ionicons name="arrow-forward" size={16} color="#ffffff" />
       </View>
     </Pressable>
   );

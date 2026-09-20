@@ -3,7 +3,8 @@ import type { SavedAddress } from '@revo-fix/shared';
 import { SUPPORT_CONTACT } from '@revo-fix/shared';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { alert } from '../../src/lib/alert';
 import { AvatarPicker } from '../../src/components/AvatarPicker';
 import { DeleteAccountSection } from '../../src/components/DeleteAccountSection';
 import { LanguageSwitch } from '../../src/components/LanguageSwitch';
@@ -27,7 +28,7 @@ export default function Profile() {
   const [address, setAddress] = useState('');
 
   const handleSignOut = () => {
-    Alert.alert(t('common.signOutConfirmTitle'), t('common.signOutConfirmMessage'), [
+    alert(t('common.signOutConfirmTitle'), t('common.signOutConfirmMessage'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('common.signOut'),
@@ -50,27 +51,27 @@ export default function Profile() {
           setAddress('');
           setShowAddForm(false);
         },
-        onError: (error) => Alert.alert(t('profile.couldNotSaveAddress'), error.message),
+        onError: (error) => alert(t('profile.couldNotSaveAddress'), error.message),
       }
     );
   };
 
   const handleDeleteAddress = (item: SavedAddress) => {
-    Alert.alert(t('profile.deleteAddressTitle'), t('profile.deleteAddressMessage'), [
+    alert(t('profile.deleteAddressTitle'), t('profile.deleteAddressMessage'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('profile.delete'),
         style: 'destructive',
         onPress: () =>
           deleteAddress.mutate(item.id, {
-            onError: (error) => Alert.alert(t('profile.couldNotDeleteAddress'), error.message),
+            onError: (error) => alert(t('profile.couldNotDeleteAddress'), error.message),
           }),
       },
     ]);
   };
 
   return (
-    <ScrollView className="flex-1 bg-white" contentContainerStyle={{ padding: 20, paddingTop: 60 }}>
+    <ScrollView className="flex-1 bg-cream" contentContainerStyle={{ padding: 20, paddingTop: 60 }}>
       <View className="mb-6 items-center">
         <AvatarPicker avatarUrl={profile?.avatar_url} fallbackLetter={(profile?.full_name ?? '?').charAt(0).toUpperCase()} />
         <Text className="mt-3 text-xl font-bold text-gray-900">{profile?.full_name ?? t('common.loading')}</Text>
@@ -161,6 +162,19 @@ export default function Profile() {
         <Pressable onPress={emailSupport} className="flex-row items-center justify-between py-3 active:opacity-70">
           <Row icon="mail-outline" label={t('profile.emailSupport')} value={SUPPORT_CONTACT.email} bare />
         </Pressable>
+        <Pressable
+          onPress={() => router.push('/feedback')}
+          className="flex-row items-center justify-between py-3 active:opacity-70"
+        >
+          <View className="flex-1 flex-row items-center">
+            <Ionicons name="chatbox-ellipses-outline" size={18} color="#6b7280" />
+            <View className="ml-2 flex-1">
+              <Text className="text-base text-gray-700">{t('profile.feedbackLink')}</Text>
+              <Text className="text-xs text-gray-400">{t('profile.feedbackLinkSubtitle')}</Text>
+            </View>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color="#9ca3af" />
+        </Pressable>
       </Section>
 
       <Pressable
@@ -189,14 +203,14 @@ function AccountSection() {
 
   const handleSave = () => {
     if (!fullName.trim()) {
-      Alert.alert(t('profile.couldNotUpdateProfile'), t('validation.fullNameRequired'));
+      alert(t('profile.couldNotUpdateProfile'), t('validation.fullNameRequired'));
       return;
     }
     updateProfile.mutate(
       { fullName: fullName.trim() },
       {
         onSuccess: () => setIsEditing(false),
-        onError: (error) => Alert.alert(t('profile.couldNotUpdateProfile'), error.message),
+        onError: (error) => alert(t('profile.couldNotUpdateProfile'), error.message),
       }
     );
   };
@@ -256,7 +270,7 @@ function Section({ title, action, children }: { title: string; action?: React.Re
         <Text className="text-sm font-semibold uppercase tracking-wide text-gray-400">{title}</Text>
         {action}
       </View>
-      <View className="rounded-2xl border border-gray-100 bg-gray-50 px-4">{children}</View>
+      <View className="rounded-3xl bg-white shadow-sm shadow-gray-300 px-4">{children}</View>
     </View>
   );
 }

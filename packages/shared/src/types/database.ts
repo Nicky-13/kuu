@@ -401,25 +401,45 @@ export interface Database {
         };
         Relationships: [];
       };
+      // body is encrypted at rest (body_encrypted bytea) — there's no client
+      // grant to select/insert this table directly anymore. Use the
+      // get_job_messages/send_job_message functions below, which decrypt
+      // server-side and return plaintext body. read_at stays directly
+      // updatable (see JobMessageUpdate) since it isn't sensitive.
       job_messages: {
         Row: {
           id: string;
           job_id: string;
           sender_id: string;
-          body: string;
+          body_encrypted: string;
           read_at: string | null;
+          created_at: string;
+        };
+        Insert: never;
+        Update: {
+          read_at?: string | null;
+        };
+        Relationships: [];
+      };
+      feedback: {
+        Row: {
+          id: string;
+          user_id: string;
+          category: 'bug' | 'suggestion' | 'compliment' | 'other';
+          message: string;
+          reviewed_at: string | null;
           created_at: string;
         };
         Insert: {
           id?: string;
-          job_id: string;
-          sender_id: string;
-          body: string;
-          read_at?: string | null;
+          user_id: string;
+          category: 'bug' | 'suggestion' | 'compliment' | 'other';
+          message: string;
+          reviewed_at?: string | null;
           created_at?: string;
         };
         Update: {
-          read_at?: string | null;
+          reviewed_at?: string | null;
         };
         Relationships: [];
       };
@@ -498,6 +518,22 @@ export interface Database {
         Args: { p_customer_id: string };
         Returns: { completed_jobs: number; cancelled_jobs: number; member_since: string }[];
       };
+      get_job_messages: {
+        Args: { p_job_id: string };
+        Returns: { id: string; job_id: string; sender_id: string; body: string; read_at: string | null; created_at: string }[];
+      };
+      send_job_message: {
+        Args: { p_job_id: string; p_body: string };
+        Returns: { id: string; job_id: string; sender_id: string; body: string; read_at: string | null; created_at: string }[];
+      };
+      get_unread_job_ids: {
+        Args: Record<string, never>;
+        Returns: string[];
+      };
+      get_job_contact: {
+        Args: { p_job_id: string };
+        Returns: { contact_id: string; full_name: string; phone_number: string; role: UserRole }[];
+      };
     };
     Enums: {
       user_role: UserRole;
@@ -554,9 +590,13 @@ export interface TechnicianDirectoryEntry extends WorkerProfile {
   profile: Profile;
 }
 
-export type JobMessage = Database['public']['Tables']['job_messages']['Row'];
-export type JobMessageInsert = Database['public']['Tables']['job_messages']['Insert'];
+// Decrypted shape returned by get_job_messages/send_job_message (see the
+// job_messages table entry above for why this isn't the table's Row type).
+export type JobMessage = Database['public']['Functions']['get_job_messages']['Returns'][number];
 export type JobMessageUpdate = Database['public']['Tables']['job_messages']['Update'];
+
+export type Feedback = Database['public']['Tables']['feedback']['Row'];
+export type FeedbackInsert = Database['public']['Tables']['feedback']['Insert'];
 
 /** Shape worker_profiles.payout_info is written/read as — the column itself is untyped jsonb. */
 export type PayoutMethod = 'bank' | 'kbzpay' | 'wavepay';

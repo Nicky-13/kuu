@@ -9,7 +9,9 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, View } from 'react-native';
+import { alert } from '../../src/lib/alert';
+import { Avatar } from '../../src/components/Avatar';
 import { Text, TextInput } from '../../src/components/LocalizedText';
 import { useAuth } from '../../src/hooks/useAuth';
 import { useBookService } from '../../src/hooks/useBookings';
@@ -17,6 +19,8 @@ import { useTechnicianDetail, useTechnicianServicesPublic } from '../../src/hook
 import { useLocale } from '../../src/hooks/useLocale';
 import { useWorkerReviews, type WorkerReview } from '../../src/hooks/useRatings';
 import { ScheduleBookingPicker } from '../../src/components/ScheduleBookingPicker';
+import { StatCard } from '../../src/components/StatCard';
+import { SERVICE_CATEGORY_COLORS } from '../../src/lib/categoryColors';
 
 /** What the booking sheet is for: a specific published service, or a diagnostic-visit request. */
 type BookingTarget = { kind: 'service'; service: TechnicianService } | { kind: 'diagnostic' };
@@ -43,7 +47,7 @@ export default function TechnicianProfile() {
    * onto the generic home tab and losing which technician they were booking. */
   const startBooking = (target: BookingTarget) => {
     if (!session) {
-      Alert.alert(t('guest.signInRequiredTitle'), t('guest.signInRequiredMessage'), [
+      alert(t('guest.signInRequiredTitle'), t('guest.signInRequiredMessage'), [
         { text: t('common.cancel'), style: 'cancel' },
         {
           text: t('guest.signInButton'),
@@ -57,7 +61,7 @@ export default function TechnicianProfile() {
 
   if (isLoading || !technician) {
     return (
-      <View className="flex-1 items-center justify-center bg-white">
+      <View className="flex-1 items-center justify-center bg-cream">
         <ActivityIndicator color="#1d5aa8" />
       </View>
     );
@@ -66,39 +70,46 @@ export default function TechnicianProfile() {
   return (
     <>
       <Stack.Screen options={{ title: technician.profile.full_name }} />
-      <ScrollView className="flex-1 bg-white" contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
+      <ScrollView className="flex-1 bg-cream" contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
         <View className="items-center">
-          <View className="h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-brand-100">
-            {technician.profile.avatar_url ? (
-              <Image source={{ uri: technician.profile.avatar_url }} className="h-20 w-20" />
-            ) : (
-              <Text className="text-3xl font-bold text-brand-700">
-                {technician.profile.full_name.charAt(0).toUpperCase()}
-              </Text>
-            )}
+          <View className="rounded-full bg-white p-1 shadow-md shadow-gray-400">
+            <Avatar uri={technician.profile.avatar_url} name={technician.profile.full_name} size={96} />
           </View>
-          <Text className="mt-3 text-xl font-bold text-gray-900">{technician.profile.full_name}</Text>
-          <View className="mt-1 flex-row items-center gap-3">
-            {technician.rating_avg != null ? (
-              <View className="flex-row items-center">
-                <Ionicons name="star" size={14} color="#f59e0b" />
-                <Text className="ml-1 text-sm font-medium text-gray-600">{Number(technician.rating_avg).toFixed(1)}</Text>
-              </View>
-            ) : null}
-            <Text className="text-sm text-gray-400">
-              {t('technicianProfile.jobsCompleted', { count: technician.total_jobs ?? 0 })}
-            </Text>
+          <View className="mt-3 flex-row items-center">
+            <Text className="text-xl font-bold text-gray-900">{technician.profile.full_name}</Text>
+            <Ionicons name="checkmark-circle" size={18} color="#1d5aa8" style={{ marginLeft: 5 }} />
           </View>
-          <View className="mt-2 flex-row flex-wrap justify-center gap-1">
-            {technician.skills.map((skillId: string) => (
-              <View key={skillId} className="rounded-full bg-brand-100 px-2 py-0.5">
-                <Text className="text-xs font-medium text-brand-700">{t(`serviceCategory.${skillId as ServiceCategoryId}`)}</Text>
-              </View>
-            ))}
+          <View className="mt-2 flex-row flex-wrap justify-center gap-1.5">
+            {technician.skills.map((skillId: string) => {
+              const colors = SERVICE_CATEGORY_COLORS[skillId as ServiceCategoryId];
+              return (
+                <View key={skillId} className={`rounded-full px-3 py-1 ${colors?.bg ?? 'bg-brand-100'}`}>
+                  <Text className="text-xs font-semibold" style={{ color: colors?.fg ?? '#12386c' }}>
+                    {t(`serviceCategory.${skillId as ServiceCategoryId}`)}
+                  </Text>
+                </View>
+              );
+            })}
           </View>
         </View>
 
-        <View className="mt-6 rounded-2xl border border-gray-100 bg-gray-50 p-4">
+        <View className="mt-5 flex-row gap-3">
+          <StatCard
+            icon="star"
+            color="#f59e0b"
+            value={technician.rating_avg != null ? Number(technician.rating_avg).toFixed(1) : '—'}
+            label={t('technicianProfile.statRating')}
+          />
+          <StatCard icon="briefcase" color="#1d5aa8" value={String(technician.total_jobs ?? 0)} label={t('technicianProfile.statJobs')} />
+          <StatCard
+            icon={technician.is_available ? 'checkmark-circle' : 'time'}
+            color={technician.is_available ? '#059669' : '#9ca3af'}
+            value={technician.is_available ? t('technicianProfile.available') : t('technicianProfile.unavailable')}
+            label={t('technicianProfile.statStatus')}
+          />
+        </View>
+
+        <View className="mt-6 rounded-3xl bg-white shadow-sm shadow-gray-300 p-4">
           <Text className="text-sm font-semibold uppercase tracking-wide text-gray-400">
             {t('technicianProfile.diagnosticFeeSection')}
           </Text>
@@ -135,7 +146,7 @@ export default function TechnicianProfile() {
           ) : (
             <View className="mt-2">
               {regularServices.map((service: TechnicianService) => (
-                <View key={service.id} className="mb-3 rounded-2xl border border-gray-100 bg-gray-50 p-4">
+                <View key={service.id} className="mb-3 rounded-3xl bg-white shadow-sm shadow-gray-300 p-4">
                   <View className="flex-row items-start justify-between">
                     <View className="flex-1 pr-2">
                       {service.category ? (
@@ -169,7 +180,7 @@ export default function TechnicianProfile() {
           ) : (
             <View className="mt-2">
               {reviews.map((review: WorkerReview) => (
-                <View key={review.id} className="mb-3 rounded-2xl border border-gray-100 bg-gray-50 p-4">
+                <View key={review.id} className="mb-3 rounded-3xl bg-white shadow-sm shadow-gray-300 p-4">
                   <View className="flex-row items-center justify-between">
                     <Text className="text-sm font-semibold text-gray-900">
                       {review.customer?.full_name ?? '—'}
@@ -242,7 +253,7 @@ function BookingSheet({
   const pickPhotos = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert(t('newJob.permissionNeededTitle'), t('newJob.permissionNeededMessage'));
+      alert(t('newJob.permissionNeededTitle'), t('newJob.permissionNeededMessage'));
       return;
     }
     const remaining = MAX_PHOTOS - photoUris.length;
@@ -282,11 +293,11 @@ function BookingSheet({
 
   const handleConfirm = () => {
     if (!township) {
-      Alert.alert(t('technicianProfile.couldNotBook'), t('technicianProfile.selectTownshipFirst'));
+      alert(t('technicianProfile.couldNotBook'), t('technicianProfile.selectTownshipFirst'));
       return;
     }
     if (!address.trim()) {
-      Alert.alert(t('technicianProfile.couldNotBook'), t('technicianProfile.enterAddress'));
+      alert(t('technicianProfile.couldNotBook'), t('technicianProfile.enterAddress'));
       return;
     }
 
@@ -302,7 +313,7 @@ function BookingSheet({
       description = notes.trim() || target.service.description || target.service.title;
     } else {
       if (!matchedFee) {
-        Alert.alert(t('technicianProfile.couldNotBook'), t('technicianProfile.diagnosticFeeNotSet'));
+        alert(t('technicianProfile.couldNotBook'), t('technicianProfile.diagnosticFeeNotSet'));
         return;
       }
       serviceId = matchedFee.id;
@@ -327,9 +338,9 @@ function BookingSheet({
       {
         onSuccess: () => {
           handleClose();
-          Alert.alert(t('technicianProfile.bookingConfirmedTitle'), t('technicianProfile.bookingConfirmedMessage'));
+          alert(t('technicianProfile.bookingConfirmedTitle'), t('technicianProfile.bookingConfirmedMessage'));
         },
-        onError: (error) => Alert.alert(t('technicianProfile.couldNotBook'), error.message),
+        onError: (error) => alert(t('technicianProfile.couldNotBook'), error.message),
       }
     );
   };

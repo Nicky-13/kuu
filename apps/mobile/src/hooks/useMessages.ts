@@ -1,6 +1,5 @@
 import type { JobMessage, JobStatus, PaymentStatus, Profile } from '@revo-fix/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
 import { useAuth } from './useAuth';
 import { supabase } from '../lib/supabase';
 
@@ -38,111 +37,70 @@ export function useJobChatInfo(jobId: string) {
   });
 }
 
-/** Message history for a job, kept live via a Realtime subscription on INSERT
- * (RLS still applies per-subscriber — this doesn't bypass job_messages_select_participant). */
+/**
+ * Message history for a job. Bodies are encrypted at rest, so this goes
+ * through get_job_messages (decrypts server-side, re-checks the caller is a
+ * participant) rather than a direct select — there's no grant to select the
+ * table anymore. That also means no postgres_changes subscription is
+ * possible (it would only ever see ciphertext); a short poll while the
+ * thread is open stands in for realtime instead. The sender's own message
+ * still appears instantly, via the optimistic cache update in useSendMessage.
+ */
 export function useJobMessages(jobId: string) {
-  const queryClient = useQueryClient();
-  const queryKey = ['job-messages', jobId];
-
-  const query = useQuery<JobMessage[]>({
-    queryKey,
+  return useQuery<JobMessage[]>({
+    queryKey: ['job-messages', jobId],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('job_messages')
-        .select('*')
-        .eq('job_id', jobId)
-        .order('created_at', { ascending: true });
+      const { data, error } = await supabase.rpc('get_job_messages', { p_job_id: jobId });
       if (error) throw error;
       return data ?? [];
     },
+    refetchInterval: 4000,
   });
-
-  useEffect(() => {
-    const channel = supabase
-      .channel(`job-messages-${jobId}`)
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'job_messages', filter: `job_id=eq.${jobId}` },
-        (payload) => {
-          const incoming = payload.new as JobMessage;
-          queryClient.setQueryData<JobMessage[]>(queryKey, (current: JobMessage[] | undefined) => {
-            if (current?.some((m: JobMessage) => m.id === incoming.id)) return current;
-            return [...(current ?? []), incoming];
-          });
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [jobId]);
-
-  return query;
 }
 
 export function useSendMessage(jobId: string) {
   const { session } = useAuth();
+  const queryClient = useQueryClient();
+  const queryKey = ['job-messages', jobId];
 
   return useMutation({
     mutationFn: async (body: string) => {
       if (!session?.user.id) throw new Error('Not signed in');
       const trimmed = body.trim();
       if (!trimmed) throw new Error('Message is empty');
-      const { error } = await supabase.from('job_messages').insert({ job_id: jobId, sender_id: session.user.id, body: trimmed });
+      const { data, error } = await supabase.rpc('send_job_message', { p_job_id: jobId, p_body: trimmed }).single();
       if (error) throw error;
+      return data as JobMessage;
+    },
+    onSuccess: (sent: JobMessage) => {
+      queryClient.setQueryData<JobMessage[]>(queryKey, (current: JobMessage[] | undefined) => {
+        if (current?.some((m: JobMessage) => m.id === sent.id)) return current;
+        return [...(current ?? []), sent];
+      });
     },
   });
 }
 
 /**
  * Job ids with at least one message from the other party that this user
- * hasn't read yet — powers the unread dot on job-list chat icons. RLS scopes
- * the underlying rows to jobs this user is a participant of, so no job_id
- * filter is needed here (unlike useJobMessages, which is for one job screen).
+ * hasn't read yet — powers the unread dot on job-list chat icons. Goes
+ * through get_unread_job_ids (see useJobMessages for why: encrypted bodies
+ * mean no direct select and no postgres_changes on job_messages anymore),
+ * polled rather than pushed.
  */
 export function useUnreadJobIds() {
   const { session } = useAuth();
-  const queryClient = useQueryClient();
-  const queryKey = ['job-messages', 'unread', session?.user.id];
 
-  const query = useQuery<Set<string>>({
-    queryKey,
+  return useQuery<Set<string>>({
+    queryKey: ['job-messages', 'unread', session?.user.id],
     enabled: !!session?.user.id,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('job_messages')
-        .select('job_id')
-        .is('read_at', null)
-        .neq('sender_id', session?.user.id as string);
+      const { data, error } = await supabase.rpc('get_unread_job_ids');
       if (error) throw error;
-      return new Set((data ?? []).map((row: { job_id: string }) => row.job_id));
+      return new Set((data ?? []) as string[]);
     },
+    refetchInterval: 15000,
   });
-
-  useEffect(() => {
-    if (!session?.user.id) return;
-    const channel = supabase
-      .channel(`unread-job-messages-${session.user.id}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'job_messages' }, (payload) => {
-        const incoming = payload.new as JobMessage;
-        if (incoming.sender_id === session.user.id) return; // our own message doesn't count as unread
-        queryClient.setQueryData<Set<string>>(queryKey, (current: Set<string> | undefined) => {
-          const next = new Set(current ?? []);
-          next.add(incoming.job_id);
-          return next;
-        });
-      })
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session?.user.id]);
-
-  return query;
 }
 
 /** Marks every unread incoming message on a job's thread as read — call once the chat screen is open. */

@@ -1,4 +1,4 @@
-import type { Job, JobPayoutWithDetails, JobStatus, Profile, WorkerProfile, WorkerVerification } from '@revo-fix/shared';
+import type { Feedback, Job, JobPayoutWithDetails, JobStatus, Profile, WorkerProfile, WorkerVerification } from '@revo-fix/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 
@@ -8,6 +8,7 @@ export type AdminJob = Job & {
   customer: Pick<Profile, 'full_name'> | null;
   worker: Pick<Profile, 'full_name'> | null;
 };
+export type AdminFeedback = Feedback & { profile: Pick<Profile, 'full_name' | 'role'> | null };
 
 /** Workers awaiting approval — RLS's is_admin() check is what actually gates this. */
 // worker_verification and profiles are both nested embeds, so PostgREST
@@ -224,6 +225,37 @@ export function useAllUsers(includeDeleted = false) {
       const { data, error } = await query;
       if (error) throw error;
       return (data ?? []) as unknown as AdminUser[];
+    },
+  });
+}
+
+export function useAllFeedback() {
+  return useQuery<AdminFeedback[]>({
+    queryKey: ['admin', 'feedback'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('feedback')
+        .select('*, profile:profiles(full_name, role)')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as unknown as AdminFeedback[];
+    },
+  });
+}
+
+export function useMarkFeedbackReviewed() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (feedbackId: string) => {
+      const { error } = await supabase
+        .from('feedback')
+        .update({ reviewed_at: new Date().toISOString() })
+        .eq('id', feedbackId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'feedback'] });
     },
   });
 }

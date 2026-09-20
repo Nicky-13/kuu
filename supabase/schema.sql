@@ -2489,3 +2489,296 @@ end;
 $$;
 
 grant execute on function public.get_high_materials_flags() to authenticated;
+
+-- -----------------------------------------------------------------------------
+-- 28. Chat message encryption at rest — job_messages.body was plain text,
+--    readable by anyone with direct DB access (a dump, a leaked service_role
+--    key, a mis-scoped future grant), not just the two RLS-scoped
+--    participants. From here on the column is encrypted (pgcrypto
+--    pgp_sym_encrypt with a key kept in app_settings, same "plain table, only
+--    a SECURITY DEFINER function ever reads it" posture as service_role_key
+--    in section 26) and only ever decrypted inside get_job_messages /
+--    send_job_message, which re-check the caller is a participant (or admin)
+--    the same way the RLS policies they replace used to. Direct table
+--    select/insert is revoked — those two functions are the only way in or
+--    out now. An admin can still decrypt via is_admin() for dispute
+--    resolution; nobody else (including a leaked service_role key alone,
+--    without a real user session) can.
+-- -----------------------------------------------------------------------------
+
+-- One-time random key, generated on first run and never touched again — do
+-- NOT re-run the insert below or you'll orphan every message encrypted with
+-- the old key. Nothing reads this except the two helpers further down.
+insert into public.app_settings (key, value)
+select 'job_messages_encryption_key', encode(gen_random_bytes(32), 'base64')
+where not exists (select 1 from public.app_settings where key = 'job_messages_encryption_key');
+
+create or replace function public._job_messages_encryption_key()
+returns text
+language sql
+security definer
+set search_path = public
+as $$
+  select value from public.app_settings where key = 'job_messages_encryption_key';
+$$;
+
+revoke all on function public._job_messages_encryption_key() from public;
+
+create or replace function public.encrypt_job_message_body(p_body text)
+returns bytea
+language sql
+security definer
+set search_path = public
+as $$
+  select pgp_sym_encrypt(p_body, public._job_messages_encryption_key());
+$$;
+
+revoke all on function public.encrypt_job_message_body(text) from public;
+
+create or replace function public.decrypt_job_message_body(p_body bytea)
+returns text
+language sql
+security definer
+set search_path = public
+as $$
+  select pgp_sym_decrypt(p_body, public._job_messages_encryption_key());
+$$;
+
+revoke all on function public.decrypt_job_message_body(bytea) from public;
+
+-- Backfill existing rows, then swap the column over.
+alter table public.job_messages add column if not exists body_encrypted bytea;
+
+update public.job_messages
+set body_encrypted = public.encrypt_job_message_body(body)
+where body_encrypted is null;
+
+alter table public.job_messages alter column body_encrypted set not null;
+alter table public.job_messages drop column if exists body;
+
+-- No more direct table access — get_job_messages/send_job_message below are
+-- the only path now, so the old select/insert policies are dead weight.
+revoke select, insert on public.job_messages from authenticated;
+drop policy if exists "job_messages_select_participant" on public.job_messages;
+drop policy if exists "job_messages_insert_participant" on public.job_messages;
+
+-- Nothing subscribes via postgres_changes anymore (it would only ever see
+-- ciphertext, and RLS covering it is gone anyway) — the mobile app polls
+-- get_job_messages/get_unread_job_ids instead. Drop the dead publication
+-- membership from section 16.
+do $$ begin
+  alter publication supabase_realtime drop table public.job_messages;
+exception when undefined_object then null;
+end $$;
+
+create or replace function public.get_job_messages(p_job_id uuid)
+returns table (id uuid, job_id uuid, sender_id uuid, body text, read_at timestamptz, created_at timestamptz)
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not exists (
+    select 1 from public.jobs j
+    where j.id = p_job_id
+      and (j.customer_id = auth.uid() or j.worker_id = auth.uid() or public.is_admin())
+  ) then
+    raise exception 'not authorized';
+  end if;
+
+  return query
+    select m.id, m.job_id, m.sender_id, public.decrypt_job_message_body(m.body_encrypted), m.read_at, m.created_at
+    from public.job_messages m
+    where m.job_id = p_job_id
+    order by m.created_at asc;
+end;
+$$;
+
+revoke all on function public.get_job_messages(uuid) from public;
+grant execute on function public.get_job_messages(uuid) to authenticated;
+
+create or replace function public.send_job_message(p_job_id uuid, p_body text)
+returns table (id uuid, job_id uuid, sender_id uuid, body text, read_at timestamptz, created_at timestamptz)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_job     public.jobs;
+  v_trimmed text;
+  v_row     public.job_messages;
+begin
+  select * into v_job from public.jobs where id = p_job_id;
+  if v_job.id is null or not (v_job.customer_id = auth.uid() or v_job.worker_id = auth.uid()) then
+    raise exception 'not authorized';
+  end if;
+  if v_job.status = 'cancelled' or (v_job.status = 'completed' and v_job.payment_status = 'paid') then
+    raise exception 'chat is closed for this job';
+  end if;
+
+  v_trimmed := trim(p_body);
+  if v_trimmed = '' then
+    raise exception 'message body cannot be empty';
+  end if;
+
+  insert into public.job_messages (job_id, sender_id, body_encrypted)
+  values (p_job_id, auth.uid(), public.encrypt_job_message_body(v_trimmed))
+  returning * into v_row;
+
+  return query select v_row.id, v_row.job_id, v_row.sender_id, v_trimmed, v_row.read_at, v_row.created_at;
+end;
+$$;
+
+revoke all on function public.send_job_message(uuid, text) from public;
+grant execute on function public.send_job_message(uuid, text) to authenticated;
+
+-- Replaces useUnreadJobIds' old direct select (it relied on the select policy
+-- just dropped above) — same "unread, not sent by me, on a job I'm part of" logic.
+create or replace function public.get_unread_job_ids()
+returns setof uuid
+language sql
+security definer
+set search_path = public
+as $$
+  select distinct m.job_id
+  from public.job_messages m
+  join public.jobs j on j.id = m.job_id
+  where m.read_at is null
+    and m.sender_id <> auth.uid()
+    and (j.customer_id = auth.uid() or j.worker_id = auth.uid());
+$$;
+
+revoke all on function public.get_unread_job_ids() from public;
+grant execute on function public.get_unread_job_ids() to authenticated;
+
+-- notify_new_job_message (section 26c) quoted up to 100 chars of the plain
+-- body into the push notification payload — that's now ciphertext, and
+-- dropping it is a privacy improvement anyway (push payloads pass through
+-- Expo/FCM/APNs; message content shouldn't ride along in plain text there
+-- either). Redefined without it; trigger/wiring from section 26c is unchanged.
+create or replace function public.notify_new_job_message()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_job public.jobs;
+  v_recipient uuid;
+begin
+  select * into v_job from public.jobs where id = new.job_id;
+  if v_job.id is null then
+    return new;
+  end if;
+
+  v_recipient := case when new.sender_id = v_job.customer_id then v_job.worker_id else v_job.customer_id end;
+
+  if v_recipient is not null then
+    perform public.notify_push(
+      v_recipient,
+      'New message',
+      'You have a new message about your ' || v_job.category || ' job.',
+      jsonb_build_object('job_id', new.job_id, 'type', 'chat_message')
+    );
+  end if;
+  return new;
+end;
+$$;
+
+-- -----------------------------------------------------------------------------
+-- 29. In-app feedback — a general "report a bug / suggest something" box for
+--    both customer and worker sides, separate from job ratings (which are
+--    about one specific worker/job, not the app itself). Simple table + RLS,
+--    same posture as saved_addresses/worker_verification: no RPC needed since
+--    there's no cross-user pairing logic here, just "insert your own, admin
+--    reads all".
+-- -----------------------------------------------------------------------------
+create table if not exists public.feedback (
+  id           uuid primary key default gen_random_uuid(),
+  user_id      uuid not null references public.profiles (id) on delete cascade,
+  category     text not null check (category in ('bug', 'suggestion', 'compliment', 'other')),
+  message      text not null check (char_length(trim(message)) > 0),
+  reviewed_at  timestamptz,
+  created_at   timestamptz not null default now()
+);
+
+create index if not exists feedback_created_at_idx on public.feedback (created_at desc);
+
+comment on table public.feedback is 'General app feedback from customers/workers — bug reports, suggestions, etc. Not job ratings.';
+
+alter table public.feedback enable row level security;
+
+drop policy if exists "feedback_insert_own" on public.feedback;
+create policy "feedback_insert_own"
+  on public.feedback for insert
+  to authenticated
+  with check (user_id = auth.uid());
+
+-- Feedback is send-and-forget from the submitter's side — no need for them
+-- to read it back, only admins reviewing the inbox.
+drop policy if exists "feedback_select_admin" on public.feedback;
+create policy "feedback_select_admin"
+  on public.feedback for select
+  to authenticated
+  using (public.is_admin());
+
+drop policy if exists "feedback_update_admin_mark_reviewed" on public.feedback;
+create policy "feedback_update_admin_mark_reviewed"
+  on public.feedback for update
+  to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
+
+grant select, insert on public.feedback to authenticated;
+grant update (reviewed_at) on public.feedback to authenticated;
+
+-- -----------------------------------------------------------------------------
+-- 30. Job contact — once a worker has accepted a job, the customer and the
+--    worker can each see the other's phone number (to call when someone is
+--    running late, can't find the address, etc.). Same audience and window as
+--    the job chat: only the job's two participants, from acceptance until the
+--    job is cancelled or completed-and-paid.
+--
+--    NOTE: this only adds a sanctioned way to read the number. It does NOT
+--    stop other signed-in users reading profiles.phone_number directly —
+--    profiles_select_authenticated (section 4) still allows that, and a
+--    column-level revoke can't be made row-conditional (and `select *` on
+--    profiles is used across the app, including for a user's own row). Closing
+--    that properly means moving phone_number to a separate table with its own
+--    RLS; tracked separately from this feature.
+-- -----------------------------------------------------------------------------
+create or replace function public.get_job_contact(p_job_id uuid)
+returns table (contact_id uuid, full_name text, phone_number text, role public.user_role)
+language plpgsql
+security definer
+stable
+set search_path = public
+as $$
+declare
+  v_job public.jobs;
+  v_other uuid;
+begin
+  select * into v_job from public.jobs where id = p_job_id;
+
+  if v_job.id is null or not (v_job.customer_id = auth.uid() or v_job.worker_id = auth.uid()) then
+    raise exception 'not authorized';
+  end if;
+
+  -- No worker yet, or the job is over: nothing to share (not an error).
+  if v_job.worker_id is null
+     or v_job.status in ('requested', 'cancelled')
+     or (v_job.status = 'completed' and v_job.payment_status = 'paid') then
+    return;
+  end if;
+
+  v_other := case when auth.uid() = v_job.customer_id then v_job.worker_id else v_job.customer_id end;
+
+  return query
+    select p.id, p.full_name, p.phone_number, p.role
+    from public.profiles p
+    where p.id = v_other and p.deleted_at is null;
+end;
+$$;
+
+revoke all on function public.get_job_contact(uuid) from public;
+grant execute on function public.get_job_contact(uuid) to authenticated;

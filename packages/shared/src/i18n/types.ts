@@ -36,6 +36,8 @@ export interface Dictionary {
     townshipRequired: string;
     nrcNumberTooShort: string;
     nrcPhotoRequired: string;
+    feedbackMessageRequired: string;
+    feedbackMessageTooLong: string;
   };
   tabs: {
     home: string;
@@ -52,6 +54,8 @@ export interface Dictionary {
     users: string;
     newJob: string;
     technicians: string;
+    feedback: string;
+    book: string;
   };
   auth: {
     appName: string;
@@ -101,6 +105,22 @@ export interface Dictionary {
     bookService: string;
     other: string;
     noSearchResults: string;
+    locationDefaultCity: string;
+    locationAddPrompt: string;
+    headline: string;
+    heroTitle: string;
+    heroSubtitle: string;
+    heroBook: string;
+    trustVerified: string;
+    trustSameDay: string;
+    trustPayAfter: string;
+    viewAll: string;
+    showLess: string;
+    topRated: string;
+    jobsShort: string;
+    activeBooking: string;
+    viewBooking: string;
+    waitingForTechnician: string;
   };
   directory: {
     title: string;
@@ -119,7 +139,6 @@ export interface Dictionary {
     servicesSection: string;
     noServicesListed: string;
     bookButton: string;
-    jobsCompleted: string;
     bookingTitle: string;
     township: string;
     selectTownship: string;
@@ -134,6 +153,11 @@ export interface Dictionary {
     selectTownshipFirst: string;
     reviewsSection: string;
     noReviewsYet: string;
+    statRating: string;
+    statJobs: string;
+    statStatus: string;
+    available: string;
+    unavailable: string;
   };
   myJobs: {
     title: string;
@@ -214,6 +238,43 @@ export interface Dictionary {
     couldNotCallMessage: string;
     couldNotEmail: string;
     couldNotEmailMessage: string;
+    feedbackLink: string;
+    feedbackLinkSubtitle: string;
+  };
+  contact: {
+    technician: string;
+    customer: string;
+    call: string;
+    couldNotCall: string;
+    couldNotCallMessage: string;
+  };
+  feedback: {
+    title: string;
+    subtitle: string;
+    categoryLabel: string;
+    categoryBug: string;
+    categorySuggestion: string;
+    categoryCompliment: string;
+    categoryOther: string;
+    messageLabel: string;
+    messagePlaceholder: string;
+    submit: string;
+    submitting: string;
+    couldNotSubmit: string;
+    submittedTitle: string;
+    submittedMessage: string;
+    done: string;
+  };
+  onboarding: {
+    skip: string;
+    next: string;
+    getStarted: string;
+    slide1Title: string;
+    slide1Body: string;
+    slide2Title: string;
+    slide2Body: string;
+    slide3Title: string;
+    slide3Body: string;
   };
   newJob: {
     title: string;
@@ -282,6 +343,14 @@ export interface Dictionary {
     customerTrustLoading: string;
     customerTrustSummary: string;
     customerCancelledWarning: string;
+    greeting: string;
+    online: string;
+    offline: string;
+    onlineHint: string;
+    offlineHint: string;
+    statRating: string;
+    statJobs: string;
+    statOpen: string;
   };
   activeWork: {
     title: string;
@@ -336,6 +405,13 @@ export interface Dictionary {
     youOweCommission: string;
     jobHistory: string;
     emptyState: string;
+    filterAll: string;
+    filter7Days: string;
+    filterThisMonth: string;
+    filterLastMonth: string;
+    allCategories: string;
+    emptyFiltered: string;
+    commissionAllTime: string;
   };
   verification: {
     pendingMessage: string;
@@ -380,6 +456,7 @@ export interface Dictionary {
     priceLockedMessage: string;
     enterTitleAndPrice: string;
     selectCategory: string;
+    selectCategoriesHint: string;
   };
   adminWorkers: {
     title: string;
@@ -457,6 +534,22 @@ export interface Dictionary {
     filterActive: string;
     filterShowDeleted: string;
     deletedBadge: string;
+  };
+  adminFeedback: {
+    title: string;
+    subtitle: string;
+    emptyState: string;
+    filterNew: string;
+    filterAll: string;
+    newBadge: string;
+    markReviewed: string;
+    markingReviewed: string;
+    couldNotMarkReviewed: string;
+    categoryBug: string;
+    categorySuggestion: string;
+    categoryCompliment: string;
+    categoryOther: string;
+    fromRole: string;
   };
   adminPayouts: {
     title: string;

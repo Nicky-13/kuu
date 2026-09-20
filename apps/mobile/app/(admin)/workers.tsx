@@ -1,6 +1,7 @@
 import { SERVICE_CATEGORIES, type ServiceCategoryId } from '@revo-fix/shared';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Image, Pressable, RefreshControl, View } from 'react-native';
+import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, View } from 'react-native';
+import { alert } from '../../src/lib/alert';
 import { Text } from '../../src/components/LocalizedText';
 import {
   type AdminWorker,
@@ -29,17 +30,17 @@ export default function AdminWorkers() {
 
   const handleApprove = (worker: AdminWorker) => {
     if (!worker.verification?.nrc_number || !worker.verification?.nrc_photo_path) {
-      Alert.alert(t('adminWorkers.nrcRequiredTitle'), t('adminWorkers.nrcRequiredMessage'));
+      alert(t('adminWorkers.nrcRequiredTitle'), t('adminWorkers.nrcRequiredMessage'));
       return;
     }
     setVerified.mutate(
       { workerId: worker.id, isVerified: true },
-      { onError: (error) => Alert.alert(t('adminWorkers.couldNotApprove'), error.message) }
+      { onError: (error) => alert(t('adminWorkers.couldNotApprove'), error.message) }
     );
   };
 
   const handleReject = (worker: AdminWorker) => {
-    Alert.alert(t('adminWorkers.rejectTitle'), t('adminWorkers.rejectMessage', { name: worker.profile.full_name }), [
+    alert(t('adminWorkers.rejectTitle'), t('adminWorkers.rejectMessage', { name: worker.profile.full_name }), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('adminWorkers.revoke'),
@@ -47,27 +48,27 @@ export default function AdminWorkers() {
         onPress: () =>
           setVerified.mutate(
             { workerId: worker.id, isVerified: false },
-            { onError: (error) => Alert.alert(t('adminWorkers.couldNotUpdate'), error.message) }
+            { onError: (error) => alert(t('adminWorkers.couldNotUpdate'), error.message) }
           ),
       },
     ]);
   };
 
   const handleReinstate = (worker: AdminWorker) => {
-    Alert.alert(t('adminWorkers.reinstateTitle'), t('adminWorkers.reinstateMessage', { name: worker.profile.full_name }), [
+    alert(t('adminWorkers.reinstateTitle'), t('adminWorkers.reinstateMessage', { name: worker.profile.full_name }), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('adminWorkers.reinstate'),
         onPress: () =>
           reinstateWorker.mutate(worker.id, {
-            onError: (error) => Alert.alert(t('adminWorkers.couldNotUpdate'), error.message),
+            onError: (error) => alert(t('adminWorkers.couldNotUpdate'), error.message),
           }),
       },
     ]);
   };
 
   return (
-    <View className="flex-1 bg-white px-5 pt-16">
+    <View className="flex-1 bg-cream px-5 pt-16">
       <Text className="text-2xl font-bold text-gray-900">{t('adminWorkers.title')}</Text>
       <Text className="mb-4 text-sm text-gray-500">{t('adminWorkers.subtitle')}</Text>
 
@@ -140,7 +141,7 @@ function WorkerCard({
   const { data: signedPhotoUrl, isLoading: isLoadingPhoto } = useNrcPhotoSignedUrl(worker.verification?.nrc_photo_path);
 
   return (
-    <View className="rounded-2xl border border-gray-100 bg-gray-50 p-4">
+    <View className="rounded-3xl bg-white shadow-sm shadow-gray-300 p-4">
       <View className="flex-row items-center justify-between">
         <Text className="text-base font-semibold text-gray-900">{worker.profile.full_name}</Text>
         <View className="flex-row items-center gap-1.5">
@@ -163,7 +164,7 @@ function WorkerCard({
         })}
       </Text>
 
-      <View className="mt-3 flex-row items-center gap-3 rounded-xl bg-white p-3">
+      <View className="mt-3 flex-row items-center gap-3 rounded-xl bg-gray-50 p-3">
         <View className="h-14 w-14 overflow-hidden rounded-lg bg-gray-100">
           {signedPhotoUrl ? (
             <Image source={{ uri: signedPhotoUrl }} className="h-full w-full" resizeMode="cover" />

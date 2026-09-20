@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { JobStatus, PaymentStatus } from '@revo-fix/shared';
 import { useState } from 'react';
-import { Alert, FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { alert } from '../../src/lib/alert';
 import { JobPhotoStrip } from '../../src/components/JobPhotoStrip';
 import { Text } from '../../src/components/LocalizedText';
 import {
@@ -75,7 +76,7 @@ export default function AdminJobs() {
 
   if (activeFilter.flagged) {
     return (
-      <View className="flex-1 bg-white pt-16">
+      <View className="flex-1 bg-cream pt-16">
         <Text className="px-5 text-2xl font-bold text-gray-900">{t('adminJobs.title')}</Text>
         <Text className="mb-4 px-5 text-sm text-gray-500">{t('adminJobs.subtitle')}</Text>
 
@@ -142,7 +143,7 @@ export default function AdminJobs() {
   }
 
   return (
-    <View className="flex-1 bg-white pt-16">
+    <View className="flex-1 bg-cream pt-16">
       <Text className="px-5 text-2xl font-bold text-gray-900">{t('adminJobs.title')}</Text>
       <Text className="mb-4 px-5 text-sm text-gray-500">{t('adminJobs.subtitle')}</Text>
 
@@ -260,7 +261,7 @@ function AdminJobCard({ job }: { job: AdminJob }) {
   const paymentStyle = PAYMENT_STATUS_STYLE[job.payment_status];
 
   const handleResolve = (resolveAs: 'paid' | 'unpaid') => {
-    Alert.alert(
+    alert(
       resolveAs === 'paid' ? t('adminJobs.markPaidTitle') : t('adminJobs.markUnpaidTitle'),
       resolveAs === 'paid' ? t('adminJobs.markPaidMessage') : t('adminJobs.markUnpaidMessage'),
       [
@@ -270,7 +271,7 @@ function AdminJobCard({ job }: { job: AdminJob }) {
           onPress: () =>
             resolveDispute.mutate(
               { jobId: job.id, resolveAs },
-              { onError: (error) => Alert.alert(t('adminJobs.couldNotResolve'), error.message) }
+              { onError: (error) => alert(t('adminJobs.couldNotResolve'), error.message) }
             ),
         },
       ]

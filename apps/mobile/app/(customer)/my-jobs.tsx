@@ -2,8 +2,10 @@ import { Ionicons } from '@expo/vector-icons';
 import type { JobStatus, JobWithProfiles } from '@revo-fix/shared';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, FlatList, Image, Pressable, RefreshControl, View } from 'react-native';
+import { FlatList, Image, Pressable, RefreshControl, View } from 'react-native';
+import { alert } from '../../src/lib/alert';
 import { CancelReasonModal } from '../../src/components/CancelReasonModal';
+import { ContactRow } from '../../src/components/JobContact';
 import { JobPhotoStrip } from '../../src/components/JobPhotoStrip';
 import { Text, TextInput } from '../../src/components/LocalizedText';
 import { useClaimPaymentSent } from '../../src/hooks/usePayments';
@@ -39,7 +41,7 @@ export default function MyJobs() {
   );
 
   return (
-    <View className="flex-1 bg-white pt-16">
+    <View className="flex-1 bg-cream pt-16">
       <Text className="px-5 text-2xl font-bold text-gray-900">{t('myJobs.title')}</Text>
 
       <View className="mt-4 flex-row px-5">
@@ -109,7 +111,7 @@ function JobCard({
       setShowCancelReason(true);
       return;
     }
-    Alert.alert(t('myJobs.cancelJobTitle'), t('myJobs.cancelJobMessage'), [
+    alert(t('myJobs.cancelJobTitle'), t('myJobs.cancelJobMessage'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('myJobs.cancelJobButton'),
@@ -117,7 +119,7 @@ function JobCard({
         onPress: () =>
           cancelJob.mutate(
             { jobId: job.id },
-            { onError: (error) => Alert.alert(t('myJobs.couldNotCancelJob'), error.message) }
+            { onError: (error) => alert(t('myJobs.couldNotCancelJob'), error.message) }
           ),
       },
     ]);
@@ -128,13 +130,13 @@ function JobCard({
       { jobId: job.id, reason },
       {
         onSuccess: () => setShowCancelReason(false),
-        onError: (error) => Alert.alert(t('myJobs.couldNotCancelJob'), error.message),
+        onError: (error) => alert(t('myJobs.couldNotCancelJob'), error.message),
       }
     );
   };
 
   const handleClaimPayment = () => {
-    Alert.alert(
+    alert(
       t('myJobs.confirmPaymentTitle'),
       t('myJobs.confirmPaymentMessage', { amount: Number(job.estimated_amount).toLocaleString() }),
       [
@@ -144,7 +146,7 @@ function JobCard({
           onPress: () =>
             claimPayment.mutate(
               { jobId: job.id, amount: Number(job.estimated_amount) },
-              { onError: (error) => Alert.alert(t('myJobs.couldNotRecordPayment'), error.message) }
+              { onError: (error) => alert(t('myJobs.couldNotRecordPayment'), error.message) }
             ),
         },
       ]
@@ -155,12 +157,12 @@ function JobCard({
     if (!selectedStars) return;
     rateJob.mutate(
       { jobId: job.id, stars: selectedStars, comment: comment.trim() || undefined },
-      { onError: (error) => Alert.alert(t('myJobs.couldNotSubmitRating'), error.message) }
+      { onError: (error) => alert(t('myJobs.couldNotSubmitRating'), error.message) }
     );
   };
 
   return (
-    <View className="rounded-2xl border border-gray-100 bg-gray-50 p-4">
+    <View className="rounded-3xl bg-white shadow-sm shadow-gray-300 p-4">
       <View className="flex-row items-center justify-between">
         <Text className="text-base font-semibold capitalize text-gray-900">{job.category}</Text>
         <View className="rounded-full bg-brand-100 px-3 py-1.5">
@@ -186,7 +188,7 @@ function JobCard({
       </View>
 
       {job.worker ? (
-        <View className="mt-3 flex-row items-center rounded-xl bg-white px-3 py-2">
+        <View className="mt-3 flex-row items-center rounded-xl bg-gray-50 px-3 py-2">
           <View className="h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-brand-100">
             {job.worker.avatar_url ? (
               <Image source={{ uri: job.worker.avatar_url }} className="h-8 w-8" />
@@ -216,6 +218,8 @@ function JobCard({
           </Pressable>
         </View>
       ) : null}
+
+      <ContactRow job={job} label={t('contact.technician')} />
 
       {job.status === 'requested' ||
       job.status === 'assigned' ||

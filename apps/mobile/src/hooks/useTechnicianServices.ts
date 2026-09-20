@@ -28,9 +28,14 @@ export function useCreateService() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (input: Omit<TechnicianServiceInsert, 'worker_id'>) => {
+    // Takes a list so one submit can create the same service under several
+    // categories — a single insert, so it's all-or-nothing.
+    mutationFn: async (inputs: Omit<TechnicianServiceInsert, 'worker_id'>[]) => {
       if (!session?.user.id) throw new Error('Not signed in');
-      const { error } = await supabase.from('technician_services').insert({ ...input, worker_id: session.user.id });
+      const workerId = session.user.id;
+      const { error } = await supabase
+        .from('technician_services')
+        .insert(inputs.map((input) => ({ ...input, worker_id: workerId })));
       if (error) throw error;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['technician-services'] }),

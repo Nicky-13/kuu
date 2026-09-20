@@ -2,7 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { verifyEmailSchema } from '@revo-fix/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { alert } from '../../src/lib/alert';
 import { Text, TextInput } from '../../src/components/LocalizedText';
 import { useLocale } from '../../src/hooks/useLocale';
 import { supabase } from '../../src/lib/supabase';
@@ -40,7 +41,7 @@ export default function VerifyEmail() {
       router.replace(redirectTo);
       return;
     }
-    Alert.alert(t('auth.accountCreated'), t('auth.canNowSignIn'), [
+    alert(t('auth.accountCreated'), t('auth.canNowSignIn'), [
       { text: t('common.ok'), onPress: () => router.replace('/(auth)/sign-in') },
     ]);
   };
@@ -50,10 +51,10 @@ export default function VerifyEmail() {
     const { error: resendError } = await supabase.auth.resend({ type: 'signup', email });
     setIsResending(false);
     if (resendError) {
-      Alert.alert(t('auth.couldNotSendCode'), resendError.message);
+      alert(t('auth.couldNotSendCode'), resendError.message);
       return;
     }
-    Alert.alert(t('auth.codeResentTitle'), t('auth.codeResentMessage'));
+    alert(t('auth.codeResentTitle'), t('auth.codeResentMessage'));
   };
 
   return (
@@ -84,7 +85,7 @@ export default function VerifyEmail() {
       <Pressable
         onPress={handleVerify}
         disabled={isSubmitting}
-        className="mt-6 rounded-xl bg-brand-500 py-3 active:opacity-80 disabled:opacity-50"
+        className="mt-6 rounded-full bg-brand-500 py-3.5 shadow-md shadow-brand-700 active:opacity-80 disabled:opacity-50"
       >
         <Text className="text-center text-base font-semibold text-white">
           {isSubmitting ? t('auth.verifying') : t('auth.verify')}

@@ -1,60 +1,122 @@
-import type { JobWithProfiles } from '@revo-fix/shared';
-import { Alert, FlatList, Pressable, RefreshControl, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { SERVICE_CATEGORIES, type JobWithProfiles, type ServiceCategoryId } from '@revo-fix/shared';
+import { FlatList, Pressable, RefreshControl, Switch, View } from 'react-native';
+import { alert } from '../../src/lib/alert';
+import { Avatar } from '../../src/components/Avatar';
 import { JobPhotoStrip } from '../../src/components/JobPhotoStrip';
 import { Text } from '../../src/components/LocalizedText';
+import { Reveal } from '../../src/components/Reveal';
+import { StatCard } from '../../src/components/StatCard';
 import { useAuth } from '../../src/hooks/useAuth';
 import { useLocale } from '../../src/hooks/useLocale';
+import { useUpdateWorkerProfile } from '../../src/hooks/useProfile';
 import { useAcceptJob, useCustomerTrustInfo, useDeclineJob, useJobFeed } from '../../src/hooks/useWorkerJobs';
+import { SERVICE_CATEGORY_COLORS } from '../../src/lib/categoryColors';
 
 export default function JobFeed() {
   const { t } = useLocale();
-  const { session, workerProfile } = useAuth();
+  const { session, profile, workerProfile } = useAuth();
   const { data: jobs, isLoading, isRefetching, refetch } = useJobFeed();
+  const updateWorkerProfile = useUpdateWorkerProfile();
+  const isOnline = !!workerProfile?.is_available;
+  const firstName = profile?.full_name?.trim().split(' ')[0] ?? '';
   const acceptJob = useAcceptJob();
   const declineJob = useDeclineJob();
 
   const handleAccept = (job: JobWithProfiles) => {
     if (!workerProfile?.is_verified) {
-      Alert.alert(t('jobFeed.pendingApprovalTitle'), t('jobFeed.pendingApprovalMessage'));
+      alert(t('jobFeed.pendingApprovalTitle'), t('jobFeed.pendingApprovalMessage'));
       return;
     }
-    Alert.alert(t('jobFeed.acceptJobTitle'), t('jobFeed.acceptJobMessage', { category: job.category }), [
+    alert(t('jobFeed.acceptJobTitle'), t('jobFeed.acceptJobMessage', { category: job.category }), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('jobFeed.accept'),
         onPress: () =>
           acceptJob.mutate(job.id, {
-            onError: (error) => Alert.alert(t('jobFeed.couldNotAcceptJob'), error.message),
+            onError: (error) => alert(t('jobFeed.couldNotAcceptJob'), error.message),
           }),
       },
     ]);
   };
 
   const handleDecline = (job: JobWithProfiles) => {
-    Alert.alert(t('jobFeed.declineJobTitle'), t('jobFeed.declineJobMessage', { category: job.category }), [
+    alert(t('jobFeed.declineJobTitle'), t('jobFeed.declineJobMessage', { category: job.category }), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('jobFeed.decline'),
         style: 'destructive',
         onPress: () =>
           declineJob.mutate(job.id, {
-            onError: (error) => Alert.alert(t('jobFeed.couldNotDeclineJob'), error.message),
+            onError: (error) => alert(t('jobFeed.couldNotDeclineJob'), error.message),
           }),
       },
     ]);
   };
 
-  return (
-    <View className="flex-1 bg-white px-5 pt-4">
-      <Text className="text-2xl font-bold text-gray-900">{t('jobFeed.title')}</Text>
-      <Text className="mb-4 text-sm text-gray-500">{t('jobFeed.subtitle')}</Text>
+  const toggleOnline = (next: boolean) => {
+    updateWorkerProfile.mutate(
+      { isAvailable: next },
+      { onError: (error) => alert(t('profile.couldNotUpdateProfile'), error.message) }
+    );
+  };
 
+  const header = (
+    <View className="mb-1">
+      <View className="flex-row items-center">
+        <View className="rounded-full bg-white p-0.5 shadow-sm shadow-gray-300">
+          <Avatar uri={profile?.avatar_url} name={profile?.full_name} size={48} />
+        </View>
+        <View className="ml-3 flex-1">
+          <Text className="text-lg font-bold text-gray-900" numberOfLines={1}>
+            {t('jobFeed.greeting', { name: firstName })}
+          </Text>
+          <Text className="text-xs text-gray-500" numberOfLines={1}>
+            {t('jobFeed.subtitle')}
+          </Text>
+        </View>
+      </View>
+
+      <View className="mt-4 flex-row items-center rounded-3xl bg-white p-4 shadow-sm shadow-gray-300">
+        <View className={`h-10 w-10 items-center justify-center rounded-full ${isOnline ? 'bg-emerald-100' : 'bg-gray-100'}`}>
+          <View className={`h-3 w-3 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-gray-400'}`} />
+        </View>
+        <View className="ml-3 flex-1 pr-2">
+          <Text className="text-base font-bold text-gray-900">{isOnline ? t('jobFeed.online') : t('jobFeed.offline')}</Text>
+          <Text className="text-xs text-gray-500">{isOnline ? t('jobFeed.onlineHint') : t('jobFeed.offlineHint')}</Text>
+        </View>
+        <Switch
+          value={isOnline}
+          onValueChange={toggleOnline}
+          disabled={!workerProfile || updateWorkerProfile.isPending}
+          trackColor={{ false: '#d1d5db', true: '#34d399' }}
+        />
+      </View>
+
+      <View className="mt-3 flex-row gap-3">
+        <StatCard
+          icon="star"
+          color="#f59e0b"
+          value={workerProfile?.rating_avg != null ? Number(workerProfile.rating_avg).toFixed(1) : '—'}
+          label={t('jobFeed.statRating')}
+        />
+        <StatCard icon="checkmark-done" color="#1d5aa8" value={String(workerProfile?.total_jobs ?? 0)} label={t('jobFeed.statJobs')} />
+        <StatCard icon="flash" color="#ea580c" value={String(jobs?.length ?? 0)} label={t('jobFeed.statOpen')} />
+      </View>
+
+      <Text className="mb-3 mt-6 text-lg font-bold text-gray-900">{t('jobFeed.title')}</Text>
+    </View>
+  );
+
+  return (
+    <View className="flex-1 bg-cream">
       <FlatList
+        ListHeaderComponent={header}
         data={jobs}
         keyExtractor={(item) => item.id}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
         ItemSeparatorComponent={() => <View className="h-3" />}
-        contentContainerStyle={{ paddingBottom: 24 }}
+        contentContainerStyle={{ padding: 20, paddingBottom: 24 }}
         ListEmptyComponent={
           !isLoading ? (
             <View className="mt-16 items-center">
@@ -62,15 +124,17 @@ export default function JobFeed() {
             </View>
           ) : null
         }
-        renderItem={({ item }) => (
-          <JobFeedCard
-            job={item}
-            isTargeted={item.worker_id === session?.user.id}
-            onAccept={() => handleAccept(item)}
-            onDecline={() => handleDecline(item)}
-            isAccepting={acceptJob.isPending}
-            isDeclining={declineJob.isPending}
-          />
+        renderItem={({ item, index }) => (
+          <Reveal index={index}>
+            <JobFeedCard
+              job={item}
+              isTargeted={item.worker_id === session?.user.id}
+              onAccept={() => handleAccept(item)}
+              onDecline={() => handleDecline(item)}
+              isAccepting={acceptJob.isPending}
+              isDeclining={declineJob.isPending}
+            />
+          </Reveal>
         )}
       />
     </View>
@@ -94,16 +158,29 @@ function JobFeedCard({
 }) {
   const { t } = useLocale();
   const { data: trust } = useCustomerTrustInfo(job.customer_id);
+  const accent = SERVICE_CATEGORY_COLORS[job.category as ServiceCategoryId];
 
   return (
-    <View className="rounded-2xl border border-gray-100 bg-gray-50 p-4">
+    <View className="rounded-3xl bg-white p-4 shadow-sm shadow-gray-300">
       <View className="flex-row">
         <JobPhotoStrip photoUrls={job.photo_urls} photoUrl={job.photo_url} size={64} />
         <View className="flex-1">
           <View className="flex-row items-center justify-between">
-            <Text className="text-base font-semibold capitalize text-gray-900">{job.category}</Text>
+            <View className="flex-shrink flex-row items-center gap-2 pr-2">
+              <View className={`h-8 w-8 items-center justify-center rounded-xl ${accent?.bg ?? 'bg-brand-50'}`}>
+                <Ionicons
+                  name={(SERVICE_CATEGORIES.find((c) => c.id === job.category)?.icon ?? 'construct-outline') as keyof typeof Ionicons.glyphMap}
+                  size={16}
+                  color={accent?.fg ?? '#1d5aa8'}
+                />
+              </View>
+              <Text className="flex-shrink text-base font-bold text-gray-900" numberOfLines={1}>
+                {t(`serviceCategory.${job.category as ServiceCategoryId}`)}
+              </Text>
+            </View>
             {isTargeted ? (
-              <View className="rounded-full bg-brand-100 px-2 py-0.5">
+              <View className="flex-row items-center gap-1 rounded-full bg-brand-100 px-2 py-0.5">
+                <Ionicons name="star" size={10} color="#12386c" />
                 <Text className="text-xs font-semibold text-brand-700">{t('jobFeed.requestedForYou')}</Text>
               </View>
             ) : null}
@@ -130,7 +207,7 @@ function JobFeedCard({
         </View>
       </View>
 
-      <View className="mt-3 flex-row items-center justify-between rounded-xl bg-white px-3 py-2">
+      <View className="mt-3 flex-row items-center justify-between rounded-xl bg-gray-50 px-3 py-2">
         <Text className="text-xs font-medium text-gray-700" numberOfLines={1}>
           {job.customer?.full_name ?? t('jobFeed.customer')}
         </Text>

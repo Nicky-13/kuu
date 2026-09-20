@@ -1,6 +1,7 @@
 import type { JobPayoutWithDetails } from '@revo-fix/shared';
 import { useMemo, useState } from 'react';
-import { Alert, FlatList, Pressable, RefreshControl, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, View } from 'react-native';
+import { alert } from '../../src/lib/alert';
 import { Text } from '../../src/components/LocalizedText';
 import { useAllPayouts, useMarkPayoutPaid } from '../../src/hooks/useAdmin';
 import { useLocale } from '../../src/hooks/useLocale';
@@ -33,7 +34,7 @@ export default function AdminPayouts() {
   }, [payouts]);
 
   const handleMarkPaid = (payout: JobPayoutWithDetails) => {
-    Alert.alert(
+    alert(
       t('adminPayouts.markPaidOutTitle'),
       t('adminPayouts.markPaidOutMessage', {
         name: payout.worker?.full_name ?? t('adminPayouts.unknownWorker'),
@@ -45,7 +46,7 @@ export default function AdminPayouts() {
           text: t('adminPayouts.markPaidOutButton'),
           onPress: () =>
             markPaid.mutate(payout.id, {
-              onError: (error) => Alert.alert(t('adminPayouts.couldNotUpdate'), error.message),
+              onError: (error) => alert(t('adminPayouts.couldNotUpdate'), error.message),
             }),
         },
       ]
@@ -53,7 +54,7 @@ export default function AdminPayouts() {
   };
 
   return (
-    <View className="flex-1 bg-white px-5 pt-16">
+    <View className="flex-1 bg-cream px-5 pt-16">
       <Text className="text-2xl font-bold text-gray-900">{t('adminPayouts.title')}</Text>
       <Text className="mb-4 text-sm text-gray-500">{t('adminPayouts.subtitle')}</Text>
 
@@ -101,7 +102,7 @@ export default function AdminPayouts() {
           ) : null
         }
         renderItem={({ item }) => (
-          <View className="rounded-2xl border border-gray-100 bg-gray-50 p-4">
+          <View className="rounded-3xl bg-white shadow-sm shadow-gray-300 p-4">
             <View className="flex-row items-center justify-between">
               <Text className="text-base font-semibold text-gray-900">
                 {item.worker?.full_name ?? t('adminPayouts.unknownWorker')}
@@ -116,7 +117,7 @@ export default function AdminPayouts() {
               {t('adminPayouts.jobLabel', { category: item.job?.category ?? '' })}
             </Text>
 
-            <View className="mt-3 rounded-xl bg-white px-3 py-2.5">
+            <View className="mt-3 rounded-xl bg-gray-50 px-3 py-2.5">
               {Number(item.job?.materials_amount ?? 0) > 0 ? (
                 <>
                   <Text className="text-xs text-gray-500">

@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { ActivityIndicator, Alert, Image, Pressable, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, View } from 'react-native';
+import { alert } from '../lib/alert';
 import { Text } from './LocalizedText';
 import { useUpdateAvatar } from '../hooks/useAvatar';
 import { useLocale } from '../hooks/useLocale';
@@ -20,7 +21,7 @@ export function AvatarPicker({
   const pickPhoto = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert(t('newJob.permissionNeededTitle'), t('newJob.permissionNeededMessage'));
+      alert(t('newJob.permissionNeededTitle'), t('newJob.permissionNeededMessage'));
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -34,7 +35,7 @@ export function AvatarPicker({
     if (!uri) return;
 
     updateAvatar.mutate(uri, {
-      onError: (error) => Alert.alert(t('profile.couldNotUploadPhoto'), error.message),
+      onError: (error) => alert(t('profile.couldNotUploadPhoto'), error.message),
     });
   };
 

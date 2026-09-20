@@ -2,7 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import type { JobMessage } from '@revo-fix/shared';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
+import { alert } from '../../src/lib/alert';
+import { CallIconButton } from '../../src/components/JobContact';
 import { Text, TextInput } from '../../src/components/LocalizedText';
 import { useAuth } from '../../src/hooks/useAuth';
 import { useLocale } from '../../src/hooks/useLocale';
@@ -43,14 +45,20 @@ export default function JobChat() {
     sendMessage.mutate(body, {
       onError: (error) => {
         setDraft(body);
-        Alert.alert(t('chat.couldNotSend'), error.message);
+        alert(t('chat.couldNotSend'), error.message);
       },
     });
   };
 
   return (
     <>
-      <Stack.Screen options={{ headerShown: true, title: otherPartyName }} />
+      <Stack.Screen
+        options={{
+          headerShown: true,
+          title: otherPartyName,
+          headerRight: () => (jobInfo ? <CallIconButton job={jobInfo} size={34} /> : null),
+        }}
+      />
       <KeyboardAvoidingView
         className="flex-1 bg-white"
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}

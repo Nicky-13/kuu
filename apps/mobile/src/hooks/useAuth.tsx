@@ -8,8 +8,8 @@ interface AuthContextValue {
   profile: Profile | null;
   workerProfile: WorkerProfile | null;
   isLoading: boolean;
-  signUp: (input: SignUpInput) => Promise<{ error: string | null }>;
-  signIn: (input: SignInInput) => Promise<{ error: string | null }>;
+  signUp: (input: SignUpInput, captchaToken?: string) => Promise<{ error: string | null }>;
+  signIn: (input: SignInInput, captchaToken?: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -68,20 +68,22 @@ export function AuthProvider({ children }: PropsWithChildren) {
       profile,
       workerProfile,
       isLoading,
-      signUp: async ({ fullName, phoneNumber, email, password, role }) => {
+      signUp: async ({ fullName, phoneNumber, email, password, role }, captchaToken) => {
         const { error } = await supabase.auth.signUp({
           email,
           password,
           options: {
             data: { full_name: fullName, phone_number: phoneNumber, role },
+            captchaToken,
           },
         });
         return { error: error?.message ?? null };
       },
-      signIn: async ({ identifier, password }) => {
+      signIn: async ({ identifier, password }, captchaToken) => {
         const { error } = await supabase.auth.signInWithPassword({
           email: toEmail(identifier),
           password,
+          options: { captchaToken },
         });
         return { error: error?.message ?? null };
       },

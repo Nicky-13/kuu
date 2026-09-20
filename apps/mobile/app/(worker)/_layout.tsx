@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
+import { FloatingTabBar } from '../../src/components/FloatingTabBar';
 import { View } from 'react-native';
 import { VerificationBanner } from '../../src/components/VerificationBanner';
 import { useLocale } from '../../src/hooks/useLocale';
@@ -8,11 +9,12 @@ export default function WorkerTabsLayout() {
   const { t } = useLocale();
 
   return (
-    <View className="flex-1 bg-white">
+    <View className="flex-1 bg-cream">
       <View style={{ paddingTop: 50 }}>
         <VerificationBanner />
       </View>
       <Tabs
+      tabBar={(props) => <FloatingTabBar {...props} />}
         screenOptions={{
           headerShown: false,
           tabBarActiveTintColor: '#1d5aa8',

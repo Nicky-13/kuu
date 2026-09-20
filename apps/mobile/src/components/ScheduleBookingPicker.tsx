@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import type { BookingWindow } from '@revo-fix/shared';
 import { useMemo } from 'react';
 import { Pressable, View } from 'react-native';
@@ -5,6 +6,12 @@ import { Text } from './LocalizedText';
 import { useLocale } from '../hooks/useLocale';
 
 const WINDOWS: BookingWindow[] = ['morning', 'afternoon', 'evening'];
+
+const WINDOW_ICONS: Record<BookingWindow, keyof typeof Ionicons.glyphMap> = {
+  morning: 'sunny-outline',
+  afternoon: 'partly-sunny-outline',
+  evening: 'moon-outline',
+};
 
 function toDateKey(d: Date): string {
   return d.toISOString().slice(0, 10);
@@ -51,20 +58,22 @@ export function ScheduleBookingPicker({
       <View className="flex-row gap-2">
         <Pressable
           onPress={() => onChange(null, null)}
-          className={`flex-1 rounded-xl border py-2.5 ${
+          className={`flex-1 flex-row items-center justify-center rounded-full border py-2.5 ${
             isAsap ? 'border-brand-500 bg-brand-500' : 'border-gray-200 bg-white'
           }`}
         >
+          <Ionicons name="flash-outline" size={15} color={isAsap ? '#ffffff' : '#6b7280'} style={{ marginRight: 5 }} />
           <Text className={`text-center text-sm ${isAsap ? 'font-semibold text-white' : 'text-gray-700'}`}>
             {t('schedule.asap')}
           </Text>
         </Pressable>
         <Pressable
           onPress={() => onChange(upcomingDays[1].key, 'morning')}
-          className={`flex-1 rounded-xl border py-2.5 ${
+          className={`flex-1 flex-row items-center justify-center rounded-full border py-2.5 ${
             !isAsap ? 'border-brand-500 bg-brand-500' : 'border-gray-200 bg-white'
           }`}
         >
+          <Ionicons name="calendar-outline" size={15} color={!isAsap ? '#ffffff' : '#6b7280'} style={{ marginRight: 5 }} />
           <Text className={`text-center text-sm ${!isAsap ? 'font-semibold text-white' : 'text-gray-700'}`}>
             {t('schedule.scheduleForLater')}
           </Text>
@@ -98,11 +107,12 @@ export function ScheduleBookingPicker({
                 <Pressable
                   key={w}
                   onPress={() => onChange(scheduledDate ?? upcomingDays[1].key, w)}
-                  className={`flex-1 rounded-xl border py-2 ${
+                  className={`flex-1 items-center rounded-2xl border py-2.5 ${
                     isSelected ? 'border-brand-500 bg-brand-500' : 'border-gray-200 bg-white'
                   }`}
                 >
-                  <Text className={`text-center text-xs ${isSelected ? 'font-semibold text-white' : 'text-gray-700'}`}>
+                  <Ionicons name={WINDOW_ICONS[w]} size={18} color={isSelected ? '#ffffff' : '#6b7280'} />
+                  <Text className={`mt-0.5 text-center text-xs ${isSelected ? 'font-semibold text-white' : 'text-gray-700'}`}>
                     {t(`schedule.window.${w}`)}
                   </Text>
                 </Pressable>

@@ -8,7 +8,8 @@ import {
   type ZoneTier,
 } from '@revo-fix/shared';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { alert } from '../../src/lib/alert';
 import { Text, TextInput } from '../../src/components/LocalizedText';
 import { useAuth } from '../../src/hooks/useAuth';
 import { useLocale } from '../../src/hooks/useLocale';
@@ -30,13 +31,13 @@ function lockedUntil(service: TechnicianService): Date | null {
 
 interface ServiceFormState {
   id: string | null;
-  category: ServiceCategoryId | '';
+  categories: ServiceCategoryId[];
   title: string;
   description: string;
   price: string;
 }
 
-const EMPTY_FORM: ServiceFormState = { id: null, category: '', title: '', description: '', price: '' };
+const EMPTY_FORM: ServiceFormState = { id: null, categories: [], title: '', description: '', price: '' };
 
 export default function ManageRates() {
   const { t } = useLocale();
@@ -46,7 +47,7 @@ export default function ManageRates() {
   const regularServices = (services ?? []).filter((s: TechnicianService) => !s.is_diagnostic_fee);
 
   return (
-    <ScrollView className="flex-1 bg-white px-5 pt-16" contentContainerStyle={{ paddingBottom: 40 }}>
+    <ScrollView className="flex-1 bg-cream px-5 pt-16" contentContainerStyle={{ paddingBottom: 40 }}>
       <Text className="text-2xl font-bold text-gray-900">{t('rates.title')}</Text>
       <Text className="mb-4 text-sm text-gray-500">{t('rates.subtitle')}</Text>
 
@@ -81,7 +82,7 @@ function HomeTownshipSection() {
   const updateHomeTownship = useUpdateHomeTownship();
 
   return (
-    <View className="rounded-2xl border border-gray-100 bg-gray-50 p-4">
+    <View className="rounded-3xl bg-white shadow-sm shadow-gray-300 p-4">
       <Text className="text-sm font-semibold text-gray-900">{t('rates.homeTownship')}</Text>
       <Text className="mb-3 mt-1 text-xs text-gray-500">{t('rates.homeTownshipExplain')}</Text>
       <View className="flex-row flex-wrap gap-2">
@@ -93,7 +94,7 @@ function HomeTownshipSection() {
               disabled={updateHomeTownship.isPending}
               onPress={() =>
                 updateHomeTownship.mutate(township.id as MandalayTownship, {
-                  onError: (error) => Alert.alert(t('rates.couldNotSaveTownship'), error.message),
+                  onError: (error) => alert(t('rates.couldNotSaveTownship'), error.message),
                 })
               }
               className={`rounded-full border px-3 py-2 ${
@@ -114,7 +115,7 @@ function HomeTownshipSection() {
 function DiagnosticFeeSection({ diagnosticFees }: { diagnosticFees: TechnicianService[] }) {
   const { t } = useLocale();
   return (
-    <View className="rounded-2xl border border-gray-100 bg-gray-50 p-4">
+    <View className="rounded-3xl bg-white shadow-sm shadow-gray-300 p-4">
       <Text className="text-sm font-semibold text-gray-900">{t('rates.diagnosticFeeSection')}</Text>
       <Text className="mb-3 mt-1 text-xs text-gray-500">{t('rates.diagnosticFeeExplain')}</Text>
 
@@ -155,17 +156,17 @@ function DiagnosticFeeInput({
 
     if (existing) {
       if (amount > Number(existing.price) && lockDate) {
-        Alert.alert(t('rates.priceLockedTitle'), t('rates.priceLockedMessage', { date: lockDate.toLocaleDateString() }));
+        alert(t('rates.priceLockedTitle'), t('rates.priceLockedMessage', { date: lockDate.toLocaleDateString() }));
         return;
       }
       updateService.mutate(
         { id: existing.id, price: amount },
-        { onError: (error) => Alert.alert(t('rates.couldNotSaveFee'), error.message) }
+        { onError: (error) => alert(t('rates.couldNotSaveFee'), error.message) }
       );
     } else {
       createService.mutate(
-        { is_diagnostic_fee: true, zone_tier: zoneTier, title: label, price: amount },
-        { onError: (error) => Alert.alert(t('rates.couldNotSaveFee'), error.message) }
+        [{ is_diagnostic_fee: true, zone_tier: zoneTier, title: label, price: amount }],
+        { onError: (error) => alert(t('rates.couldNotSaveFee'), error.message) }
       );
     }
   };
@@ -206,19 +207,19 @@ function ServiceCard({ service }: { service: TechnicianService }) {
   const handleToggleActive = () => {
     updateService.mutate(
       { id: service.id, is_active: !service.is_active },
-      { onError: (error) => Alert.alert(t('rates.couldNotSaveService'), error.message) }
+      { onError: (error) => alert(t('rates.couldNotSaveService'), error.message) }
     );
   };
 
   const handleDelete = () => {
-    Alert.alert(t('rates.deleteServiceTitle'), t('rates.deleteServiceMessage'), [
+    alert(t('rates.deleteServiceTitle'), t('rates.deleteServiceMessage'), [
       { text: t('rates.cancel'), style: 'cancel' },
       {
         text: t('rates.delete'),
         style: 'destructive',
         onPress: () =>
           deleteService.mutate(service.id, {
-            onError: (error) => Alert.alert(t('rates.couldNotDeleteService'), error.message),
+            onError: (error) => alert(t('rates.couldNotDeleteService'), error.message),
           }),
       },
     ]);
@@ -229,7 +230,7 @@ function ServiceCard({ service }: { service: TechnicianService }) {
   }
 
   return (
-    <View className="mb-3 rounded-2xl border border-gray-100 bg-gray-50 p-4">
+    <View className="mb-3 rounded-3xl bg-white shadow-sm shadow-gray-300 p-4">
       <View className="flex-row items-start justify-between">
         <View className="flex-1 pr-2">
           {service.category ? (
@@ -292,7 +293,7 @@ function ServiceForm({ initial, onDone }: { initial: TechnicianService | null; o
     initial
       ? {
           id: initial.id,
-          category: (initial.category as ServiceCategoryId) ?? '',
+          categories: initial.category ? [initial.category as ServiceCategoryId] : [],
           title: initial.title,
           description: initial.description ?? '',
           price: String(initial.price),
@@ -307,43 +308,43 @@ function ServiceForm({ initial, onDone }: { initial: TechnicianService | null; o
   const handleSave = () => {
     const amount = Number(form.price);
     if (!form.title.trim() || !Number.isFinite(amount) || amount < 0) {
-      Alert.alert(t('rates.couldNotSaveService'), t('rates.enterTitleAndPrice'));
+      alert(t('rates.couldNotSaveService'), t('rates.enterTitleAndPrice'));
       return;
     }
-    if (!form.category) {
-      Alert.alert(t('rates.couldNotSaveService'), t('rates.selectCategory'));
+    if (form.categories.length === 0) {
+      alert(t('rates.couldNotSaveService'), t('rates.selectCategory'));
       return;
     }
 
     if (initial) {
       if (amount > Number(initial.price) && lockDate) {
-        Alert.alert(t('rates.priceLockedTitle'), t('rates.priceLockedMessage', { date: lockDate.toLocaleDateString() }));
+        alert(t('rates.priceLockedTitle'), t('rates.priceLockedMessage', { date: lockDate.toLocaleDateString() }));
         return;
       }
       updateService.mutate(
         {
           id: initial.id,
-          category: form.category,
+          category: form.categories[0],
           title: form.title.trim(),
           description: form.description.trim() || null,
           price: amount,
         },
         {
           onSuccess: onDone,
-          onError: (error) => Alert.alert(t('rates.couldNotSaveService'), error.message),
+          onError: (error) => alert(t('rates.couldNotSaveService'), error.message),
         }
       );
     } else {
       createService.mutate(
-        {
-          category: form.category,
+        form.categories.map((category) => ({
+          category,
           title: form.title.trim(),
           description: form.description.trim() || undefined,
           price: amount,
-        },
+        })),
         {
           onSuccess: onDone,
-          onError: (error) => Alert.alert(t('rates.couldNotSaveService'), error.message),
+          onError: (error) => alert(t('rates.couldNotSaveService'), error.message),
         }
       );
     }
@@ -356,13 +357,25 @@ function ServiceForm({ initial, onDone }: { initial: TechnicianService | null; o
       </Text>
 
       <Text className="mb-1 text-xs font-medium text-gray-500">{t('rates.serviceCategory')}</Text>
+      {!initial ? <Text className="mb-2 text-xs text-gray-400">{t('rates.selectCategoriesHint')}</Text> : null}
       <View className="mb-3 flex-row flex-wrap gap-2">
         {SERVICE_CATEGORIES.map((cat) => {
-          const isSelected = form.category === cat.id;
+          const isSelected = form.categories.includes(cat.id);
           return (
             <Pressable
               key={cat.id}
-              onPress={() => setForm((f) => ({ ...f, category: cat.id }))}
+              onPress={() =>
+                setForm((f) => ({
+                  ...f,
+                  // An existing service is one row = one category, so editing swaps it;
+                  // adding can pick several and creates one service per category.
+                  categories: initial
+                    ? [cat.id]
+                    : f.categories.includes(cat.id)
+                      ? f.categories.filter((c) => c !== cat.id)
+                      : [...f.categories, cat.id],
+                }))
+              }
               className={`rounded-full border px-3 py-2 ${
                 isSelected ? 'border-brand-500 bg-brand-500' : 'border-gray-200 bg-white'
               }`}

@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Tabs } from 'expo-router';
+import { router, Tabs } from 'expo-router';
+import { FloatingTabBar } from '../../src/components/FloatingTabBar';
 import { useLocale } from '../../src/hooks/useLocale';
 
 export default function CustomerTabsLayout() {
@@ -7,6 +8,12 @@ export default function CustomerTabsLayout() {
 
   return (
     <Tabs
+      tabBar={(props) => (
+        <FloatingTabBar
+          {...props}
+          centerAction={{ icon: 'add', label: t('tabs.book'), onPress: () => router.push('/job/new') }}
+        />
+      )}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: '#1d5aa8',

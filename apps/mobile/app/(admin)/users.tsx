@@ -2,7 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import type { UserRole } from '@revo-fix/shared';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, FlatList, Pressable, RefreshControl, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, View } from 'react-native';
+import { alert } from '../../src/lib/alert';
 import { LanguageSwitch } from '../../src/components/LanguageSwitch';
 import { Text, TextInput } from '../../src/components/LocalizedText';
 import { type AdminUser, useAllUsers } from '../../src/hooks/useAdmin';
@@ -26,7 +27,7 @@ export default function AdminUsers() {
     role === 'customer' ? t('adminUsers.roleCustomer') : role === 'worker' ? t('adminUsers.roleWorker') : t('adminUsers.roleAdmin');
 
   const handleSignOut = () => {
-    Alert.alert(t('common.signOutConfirmTitle'), t('common.signOutConfirmMessage'), [
+    alert(t('common.signOutConfirmTitle'), t('common.signOutConfirmMessage'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('common.signOut'),
@@ -49,7 +50,7 @@ export default function AdminUsers() {
   }, [users, search]);
 
   return (
-    <View className="flex-1 bg-white px-5 pt-16">
+    <View className="flex-1 bg-cream px-5 pt-16">
       <View className="mb-1 flex-row items-center justify-between">
         <Text className="text-2xl font-bold text-gray-900">{t('adminUsers.title')}</Text>
         <View className="flex-row items-center gap-2">
@@ -113,7 +114,7 @@ function UserCard({ user, roleLabel }: { user: AdminUser; roleLabel: (role: User
   const { t } = useLocale();
   const isDeleted = Boolean(user.deleted_at);
   return (
-    <View className={`rounded-2xl border border-gray-100 bg-gray-50 p-4 ${isDeleted ? 'opacity-60' : ''}`}>
+    <View className={`rounded-3xl bg-white shadow-sm shadow-gray-300 p-4 ${isDeleted ? 'opacity-60' : ''}`}>
       <View className="flex-row items-center justify-between">
         <Text className="text-base font-semibold text-gray-900">{user.full_name}</Text>
         <View className="flex-row items-center gap-1.5">

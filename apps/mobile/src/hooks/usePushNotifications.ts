@@ -3,7 +3,8 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
-import { Alert, Platform } from 'react-native';
+import { Platform } from 'react-native';
+import { alert } from '../lib/alert';
 import { useAuth } from './useAuth';
 import { useLocale } from './useLocale';
 import { supabase } from '../lib/supabase';
@@ -70,7 +71,7 @@ export function usePushNotifications() {
       // A cold OS permission dialog with zero context tends to just get
       // denied — show our own explanation first, and only ask the OS if
       // they actually want it.
-      Alert.alert(t('notifications.primerTitle'), t('notifications.primerMessage'), [
+      alert(t('notifications.primerTitle'), t('notifications.primerMessage'), [
         { text: t('notifications.primerNotNow'), style: 'cancel' },
         {
           text: t('notifications.primerEnable'),

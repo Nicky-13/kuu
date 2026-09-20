@@ -12,6 +12,12 @@
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_hZ0rv1pf1N6vn5H3mITyQg__PCMdCVi"
       }
     },
+    "development-simulator": {
+      "extends": "development",
+      "ios": {
+        "simulator": true
+      }
+    },
     "preview": {
       "distribution": "internal",
       "channel": "preview",

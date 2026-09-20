@@ -2,18 +2,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { SERVICE_CATEGORIES, signUpSchema, type ServiceCategoryId } from '@revo-fix/shared';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { alert } from '../../src/lib/alert';
 import { LanguageSwitch } from '../../src/components/LanguageSwitch';
 import { Text, TextInput } from '../../src/components/LocalizedText';
+import { TurnstileWidget } from '../../src/components/TurnstileWidget';
 import { useLocale } from '../../src/hooks/useLocale';
 import { supabase } from '../../src/lib/supabase';
+
+const TURNSTILE_SITE_KEY = process.env.EXPO_PUBLIC_TURNSTILE_SITE_KEY;
 
 export default function SignUp() {
   const { t } = useLocale();
@@ -26,6 +23,9 @@ export default function SignUp() {
   const [skills, setSkills] = useState<string[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaKey, setCaptchaKey] = useState(0);
+  const captchaBlocking = !!TURNSTILE_SITE_KEY && !captchaToken;
 
   const toggleSkill = (id: string) => {
     setSkills((current) => (current.includes(id) ? current.filter((s) => s !== id) : [...current, id]));
@@ -56,7 +56,7 @@ export default function SignUp() {
     const { data, error } = await supabase.auth.signUp({
       email: mail,
       password: pass,
-      options: { data: { full_name: name, phone_number: phone, role } },
+      options: { data: { full_name: name, phone_number: phone, role }, captchaToken: captchaToken ?? undefined },
     });
 
     if (!error && data.user && role === 'worker') {
@@ -66,8 +66,11 @@ export default function SignUp() {
     }
 
     setIsSubmitting(false);
+    // Turnstile tokens are single-use — remount to fetch a fresh one whether this succeeded or not.
+    setCaptchaToken(null);
+    setCaptchaKey((k) => k + 1);
     if (error) {
-      Alert.alert(t('auth.signUpFailed'), error.message);
+      alert(t('auth.signUpFailed'), error.message);
       return;
     }
 
@@ -79,7 +82,7 @@ export default function SignUp() {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      className="flex-1 bg-white"
+      className="flex-1 bg-cream"
     >
       <View className="flex-row items-center justify-between px-6 pt-16">
         <Pressable
@@ -168,10 +171,22 @@ export default function SignUp() {
             </>
           ) : null}
 
+          {TURNSTILE_SITE_KEY ? (
+            <View className="mt-3 items-center">
+              <TurnstileWidget
+                key={captchaKey}
+                siteKey={TURNSTILE_SITE_KEY}
+                onVerify={setCaptchaToken}
+                onExpire={() => setCaptchaToken(null)}
+                onError={() => setCaptchaToken(null)}
+              />
+            </View>
+          ) : null}
+
           <Pressable
             onPress={handleSubmit}
-            disabled={isSubmitting}
-            className="mt-6 rounded-xl bg-brand-500 py-3 active:opacity-80 disabled:opacity-50"
+            disabled={isSubmitting || captchaBlocking}
+            className="mt-6 rounded-full bg-brand-500 py-3.5 shadow-md shadow-brand-700 active:opacity-80 disabled:opacity-50"
           >
             <Text className="text-center text-base font-semibold text-white">
               {isSubmitting ? t('auth.creatingAccount') : t('auth.createAccountButton')}
@@ -213,7 +228,7 @@ function Field(props: {
         keyboardType={props.keyboardType ?? 'default'}
         autoCapitalize={props.autoCapitalize ?? 'sentences'}
         placeholder={props.placeholder}
-        className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-base"
+        className="rounded-2xl border border-gray-100 bg-white px-4 py-3 text-base shadow-sm shadow-gray-200"
       />
       {props.error ? <Text className="mt-1 text-xs text-red-500">{props.error}</Text> : null}
     </View>

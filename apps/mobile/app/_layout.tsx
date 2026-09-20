@@ -12,6 +12,8 @@ import { AuthProvider } from '../src/hooks/useAuth';
 import { LocaleProvider, useLocale } from '../src/hooks/useLocale';
 import { usePushNotifications } from '../src/hooks/usePushNotifications';
 import { queryClient } from '../src/lib/query-client';
+import { AppFrame } from '../src/components/AppFrame';
+import { WebAlertHost } from '../src/components/WebAlertHost';
 
 // Rendered by expo-router in place of the whole app when a render error is
 // thrown anywhere below this layout. It can't rely on LocaleProvider (the
@@ -59,6 +61,8 @@ function RootStack() {
       />
       <Stack.Screen name="technician/[id]" options={{ headerShown: true, title: t('directory.viewProfile') }} />
       <Stack.Screen name="chat/[jobId]" options={{ headerShown: true, title: t('chat.messageButton') }} />
+      <Stack.Screen name="feedback" options={{ presentation: 'modal', headerShown: true, title: t('feedback.title') }} />
+      <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
     </Stack>
   );
 }
@@ -82,7 +86,12 @@ export default function RootLayout() {
         <LocaleProvider>
           <AuthProvider>
             <StatusBar style="dark" />
-            <RootStack />
+            <View className="relative flex-1">
+              <AppFrame>
+                <RootStack />
+              </AppFrame>
+              <WebAlertHost />
+            </View>
           </AuthProvider>
         </LocaleProvider>
       </QueryClientProvider>

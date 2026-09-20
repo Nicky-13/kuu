@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { Alert, Pressable } from 'react-native';
+import { Pressable } from 'react-native';
+import { alert } from '../lib/alert';
 import { Text } from './LocalizedText';
 import { useLocale } from '../hooks/useLocale';
 import { useDeleteAccount } from '../hooks/useProfile';
@@ -10,7 +11,7 @@ export function DeleteAccountSection() {
   const deleteAccount = useDeleteAccount();
 
   const handleDelete = () => {
-    Alert.alert(t('profile.deleteAccountTitle'), t('profile.deleteAccountMessage'), [
+    alert(t('profile.deleteAccountTitle'), t('profile.deleteAccountMessage'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('profile.deleteAccountConfirm'),
@@ -19,9 +20,9 @@ export function DeleteAccountSection() {
           deleteAccount.mutate(undefined, {
             onSuccess: () => {
               router.replace('/(guest)');
-              Alert.alert(t('profile.accountDeletedTitle'), t('profile.accountDeletedMessage'));
+              alert(t('profile.accountDeletedTitle'), t('profile.accountDeletedMessage'));
             },
-            onError: (error) => Alert.alert(t('profile.couldNotDeleteAccount'), error.message),
+            onError: (error) => alert(t('profile.couldNotDeleteAccount'), error.message),
           }),
       },
     ]);

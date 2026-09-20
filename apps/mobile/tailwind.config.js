@@ -20,6 +20,10 @@ module.exports = {
         '3xl': ['30px', { lineHeight: '46px' }],
       },
       colors: {
+        // Warm off-white page ground — white cards + soft shadows read as
+        // raised against it, which is most of what makes the reference
+        // designs feel less flat than pure white-on-white.
+        cream: '#faf7f2',
         brand: {
           50: '#eef4fb',
           100: '#d6e6f7',
