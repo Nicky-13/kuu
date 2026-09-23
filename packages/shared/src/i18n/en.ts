@@ -598,7 +598,6 @@ export const en: Dictionary = {
     plumbing: 'Plumbing',
     electrical: 'Electrical',
     appliance_repair: 'Appliance Repair',
-    water_pump: 'Water Pump/Tank',
     carpentry: 'Carpentry',
     painting: 'Painting',
     cctv_smart_home: 'CCTV & Smart Home',

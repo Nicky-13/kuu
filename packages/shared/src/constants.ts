@@ -3,7 +3,6 @@ export const SERVICE_CATEGORIES = [
   { id: 'plumbing', label: 'Plumbing', icon: 'water-outline' },
   { id: 'electrical', label: 'Electrical', icon: 'flash-outline' },
   { id: 'appliance_repair', label: 'Appliance Repair', icon: 'construct-outline' },
-  { id: 'water_pump', label: 'Water Pump/Tank', icon: 'repeat-outline' },
   { id: 'carpentry', label: 'Carpentry', icon: 'hammer-outline' },
   { id: 'painting', label: 'Painting', icon: 'color-palette-outline' },
   { id: 'cctv_smart_home', label: 'CCTV & Smart Home', icon: 'videocam-outline' },

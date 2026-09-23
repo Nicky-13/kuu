@@ -599,7 +599,6 @@ export const my: Dictionary = {
     plumbing: 'ရေပိုက်',
     electrical: 'လျှပ်စစ်',
     appliance_repair: 'အိမ်သုံးပစ္စည်း ပြင်ဆင်ခြင်း',
-    water_pump: 'ရေပန်း/ရေတိုင်ကီ',
     carpentry: 'လက်သမား',
     painting: 'ဆေးသုတ်ခြင်း',
     cctv_smart_home: 'CCTV နှင့် စမတ်အိမ်',

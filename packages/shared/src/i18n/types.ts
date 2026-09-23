@@ -600,7 +600,6 @@ export interface Dictionary {
     plumbing: string;
     electrical: string;
     appliance_repair: string;
-    water_pump: string;
     carpentry: string;
     painting: string;
     cctv_smart_home: string;
