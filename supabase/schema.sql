@@ -1733,11 +1733,13 @@ end $$;
 --    has these objects; schema.sql re-running from scratch would never
 --    create them in the first place, but re-running on a database that
 --    already has them needs to actually remove them.
+-- Columns first: jobs.promo_code_id has an FK to promo_codes, so the table
+-- can't be dropped while that column still exists.
+alter table public.jobs drop column if exists promo_code_id;
+alter table public.jobs drop column if exists discount_amount;
 drop table if exists public.promo_redemptions;
 drop table if exists public.promo_codes;
 drop function if exists public.validate_promo_code(text);
-alter table public.jobs drop column if exists promo_code_id;
-alter table public.jobs drop column if exists discount_amount;
 
 -- complete_job_with_price is replaced (not just CREATE OR REPLACE'd) because
 -- adding p_materials_amount changes its signature — the old 2-arg version
