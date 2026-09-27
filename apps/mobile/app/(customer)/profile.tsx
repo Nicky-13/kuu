@@ -16,7 +16,7 @@ import { useAddSavedAddress, useDeleteSavedAddress, useSavedAddresses } from '..
 import { useSupportContact } from '../../src/hooks/useSupportContact';
 
 export default function Profile() {
-  const { profile, signOut } = useAuth();
+  const { profile, phoneNumber, signOut } = useAuth();
   const { t } = useLocale();
   const { callSupport, emailSupport } = useSupportContact();
   const { data: savedAddresses, isLoading } = useSavedAddresses();
@@ -75,7 +75,7 @@ export default function Profile() {
       <View className="mb-6 items-center">
         <AvatarPicker avatarUrl={profile?.avatar_url} fallbackLetter={(profile?.full_name ?? '?').charAt(0).toUpperCase()} />
         <Text className="mt-3 text-xl font-bold text-gray-900">{profile?.full_name ?? t('common.loading')}</Text>
-        <Text className="text-sm text-gray-500">{profile?.phone_number}</Text>
+        <Text className="text-sm text-gray-500">{phoneNumber}</Text>
       </View>
 
       <AccountSection />
@@ -190,7 +190,7 @@ export default function Profile() {
 }
 
 function AccountSection() {
-  const { profile } = useAuth();
+  const { profile, phoneNumber } = useAuth();
   const { t } = useLocale();
   const [isEditing, setIsEditing] = useState(false);
   const [fullName, setFullName] = useState('');
@@ -256,7 +256,7 @@ function AccountSection() {
       ) : (
         <>
           <Row icon="person-outline" label={t('profile.fullName')} value={profile?.full_name ?? '—'} />
-          <Row icon="call-outline" label={t('profile.phoneNumber')} value={profile?.phone_number ?? '—'} />
+          <Row icon="call-outline" label={t('profile.phoneNumber')} value={phoneNumber ?? '—'} />
         </>
       )}
     </Section>

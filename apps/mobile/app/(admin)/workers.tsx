@@ -157,7 +157,7 @@ function WorkerCard({
           </View>
         </View>
       </View>
-      <Text className="mt-1 text-sm text-gray-500">{worker.profile.phone_number}</Text>
+      <Text className="mt-1 text-sm text-gray-500">{worker.profile.private?.phone_number}</Text>
       <Text className="mt-1 text-xs text-gray-400">
         {t('adminWorkers.skillsLabel', {
           skills: worker.skills.length ? worker.skills.map(skillLabel).join(', ') : t('adminWorkers.noneSelected'),

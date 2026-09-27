@@ -1514,11 +1514,23 @@ alter table public.profiles add column if not exists deleted_at timestamptz;
 -- but have no deleted_at to prove it — without this they'd keep slipping
 -- through the new filter everywhere. Safe to re-run: only touches rows that
 -- still look untouched.
-update public.profiles
-set deleted_at = now()
-where full_name = 'Deleted User'
-  and phone_number like 'deleted-%'
-  and deleted_at is null;
+do $$
+begin
+  -- phone_number moved to profile_private in section 31; this only matters
+  -- (and only compiles) on a database that still has the old column.
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'profiles' and column_name = 'phone_number'
+  ) then
+    execute $q$
+      update public.profiles
+      set deleted_at = now()
+      where full_name = 'Deleted User'
+        and phone_number like 'deleted-%'
+        and deleted_at is null
+    $q$;
+  end if;
+end $$;
 
 create or replace function public.delete_own_account()
 returns void
@@ -2739,13 +2751,9 @@ grant update (reviewed_at) on public.feedback to authenticated;
 --    the job chat: only the job's two participants, from acceptance until the
 --    job is cancelled or completed-and-paid.
 --
---    NOTE: this only adds a sanctioned way to read the number. It does NOT
---    stop other signed-in users reading profiles.phone_number directly —
---    profiles_select_authenticated (section 4) still allows that, and a
---    column-level revoke can't be made row-conditional (and `select *` on
---    profiles is used across the app, including for a user's own row). Closing
---    that properly means moving phone_number to a separate table with its own
---    RLS; tracked separately from this feature.
+--    NOTE: on its own this only adds a sanctioned way to read the number;
+--    section 31 closes the direct-read hole by moving phone_number out of
+--    profiles into the owner/admin-only profile_private table.
 -- -----------------------------------------------------------------------------
 create or replace function public.get_job_contact(p_job_id uuid)
 returns table (contact_id uuid, full_name text, phone_number text, role public.user_role)
@@ -2782,3 +2790,175 @@ $$;
 
 revoke all on function public.get_job_contact(uuid) from public;
 grant execute on function public.get_job_contact(uuid) to authenticated;
+
+-- -----------------------------------------------------------------------------
+-- 31. Phone numbers move to their own table.
+--
+--    profiles_select_authenticated lets every signed-in user read every
+--    profiles row, and column grants can't be made row-conditional — so
+--    profiles.phone_number was readable by anyone with an account, regardless
+--    of section 30's "only after the job is accepted" rule. Same fix as
+--    worker_verification: a separate table with narrow RLS. Owner and admin
+--    can read it; nobody can write it from the client (it's set by the
+--    signup trigger and delete_own_account, both SECURITY DEFINER). Other
+--    participants get a number only through get_job_contact.
+--
+--    Run order matters and is all in this one block: create + backfill, swap
+--    the functions that used the old column, then drop it.
+-- -----------------------------------------------------------------------------
+create table if not exists public.profile_private (
+  id            uuid primary key references public.profiles (id) on delete cascade,
+  phone_number  text not null unique
+);
+
+comment on table public.profile_private is 'Contact details that must not be world-readable like profiles is. Readable by the owner and admins only; other users get a number via get_job_contact().';
+
+alter table public.profile_private enable row level security;
+
+drop policy if exists "profile_private_select_own_or_admin" on public.profile_private;
+create policy "profile_private_select_own_or_admin"
+  on public.profile_private for select
+  to authenticated
+  using (id = auth.uid() or public.is_admin());
+
+revoke all on public.profile_private from anon, authenticated;
+grant select on public.profile_private to authenticated;
+
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'profiles' and column_name = 'phone_number'
+  ) then
+    execute 'insert into public.profile_private (id, phone_number)
+             select id, phone_number from public.profiles
+             on conflict (id) do nothing';
+  end if;
+end $$;
+
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.profiles (id, full_name, role)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data ->> 'full_name', 'New User'),
+    coalesce((new.raw_user_meta_data ->> 'role')::public.user_role, 'customer')
+  )
+  on conflict (id) do nothing;
+
+  insert into public.profile_private (id, phone_number)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data ->> 'phone_number', new.phone, new.id::text)
+  )
+  on conflict (id) do nothing;
+
+  if coalesce(new.raw_user_meta_data ->> 'role', 'customer') = 'worker' then
+    insert into public.worker_profiles (id)
+    values (new.id)
+    on conflict (id) do nothing;
+  end if;
+
+  return new;
+end;
+$$;
+
+create or replace function public.delete_own_account()
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_placeholder text;
+begin
+  if v_uid is null then
+    raise exception 'Not signed in';
+  end if;
+
+  v_placeholder := 'deleted-' || substr(v_uid::text, 1, 8);
+
+  update public.profiles
+  set full_name = 'Deleted User',
+      avatar_url = null,
+      deleted_at = now()
+  where id = v_uid;
+
+  update public.profile_private
+  set phone_number = v_placeholder
+  where id = v_uid;
+
+  update public.worker_profiles
+  set payout_info = '{}'::jsonb,
+      is_available = false
+  where id = v_uid;
+
+  delete from public.worker_verification where worker_id = v_uid;
+  delete from storage.objects
+  where bucket_id = 'nrc-documents' and (storage.foldername(name))[1] = v_uid::text;
+
+  update auth.users
+  set banned_until = '3000-01-01T00:00:00Z',
+      email = v_placeholder || '@deleted.revofix.local'
+  where id = v_uid;
+end;
+$$;
+
+grant execute on function public.delete_own_account() to authenticated;
+
+create or replace function public.get_job_contact(p_job_id uuid)
+returns table (contact_id uuid, full_name text, phone_number text, role public.user_role)
+language plpgsql
+security definer
+stable
+set search_path = public
+as $$
+declare
+  v_job public.jobs;
+  v_other uuid;
+begin
+  select * into v_job from public.jobs where id = p_job_id;
+
+  if v_job.id is null or not (v_job.customer_id = auth.uid() or v_job.worker_id = auth.uid()) then
+    raise exception 'not authorized';
+  end if;
+
+  if v_job.worker_id is null
+     or v_job.status in ('requested', 'cancelled')
+     or (v_job.status = 'completed' and v_job.payment_status = 'paid') then
+    return;
+  end if;
+
+  v_other := case when auth.uid() = v_job.customer_id then v_job.worker_id else v_job.customer_id end;
+
+  return query
+    select p.id, p.full_name, pp.phone_number, p.role
+    from public.profiles p
+    join public.profile_private pp on pp.id = p.id
+    where p.id = v_other and p.deleted_at is null;
+end;
+$$;
+
+revoke all on function public.get_job_contact(uuid) from public;
+grant execute on function public.get_job_contact(uuid) to authenticated;
+
+-- Last step: only drop the column once every existing number is safely in
+-- profile_private (guards against a partial backfill).
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'profiles' and column_name = 'phone_number'
+  ) then
+    if (select count(*) from public.profiles) <> (select count(*) from public.profile_private) then
+      raise exception 'profile_private backfill incomplete; not dropping profiles.phone_number';
+    end if;
+    alter table public.profiles drop column phone_number;
+  end if;
+end $$;

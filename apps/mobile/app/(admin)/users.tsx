@@ -45,7 +45,7 @@ export default function AdminUsers() {
     const query = search.trim().toLowerCase();
     if (!query) return users;
     return users.filter(
-      (u: AdminUser) => u.full_name.toLowerCase().includes(query) || u.phone_number.includes(query)
+      (u: AdminUser) => u.full_name.toLowerCase().includes(query) || (u.private?.phone_number ?? '').includes(query)
     );
   }, [users, search]);
 
@@ -130,7 +130,7 @@ function UserCard({ user, roleLabel }: { user: AdminUser; roleLabel: (role: User
           </View>
         </View>
       </View>
-      <Text className="mt-1 text-sm text-gray-500">{user.phone_number}</Text>
+      <Text className="mt-1 text-sm text-gray-500">{user.private?.phone_number}</Text>
       {user.worker_profile ? (
         <Text className="mt-1 text-xs text-gray-400">
           {user.worker_profile.is_verified ? t('adminUsers.verified') : t('adminUsers.pendingVerification')} ·{' '}

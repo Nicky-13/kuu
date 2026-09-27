@@ -16,7 +16,7 @@ import { useSupportContact } from '../../src/hooks/useSupportContact';
 import { useMyNrcVerification, useNrcPhotoSignedUrl, useSubmitNrc } from '../../src/hooks/useWorkerVerification';
 
 export default function WorkerProfile() {
-  const { profile, workerProfile, signOut } = useAuth();
+  const { profile, phoneNumber, workerProfile, signOut } = useAuth();
   const { t } = useLocale();
   const { callSupport, emailSupport } = useSupportContact();
 
@@ -39,7 +39,7 @@ export default function WorkerProfile() {
       <View className="mb-6 items-center">
         <AvatarPicker avatarUrl={profile?.avatar_url} fallbackLetter={(profile?.full_name ?? '?').charAt(0).toUpperCase()} />
         <Text className="mt-3 text-xl font-bold text-gray-900">{profile?.full_name ?? t('common.loading')}</Text>
-        <Text className="text-sm text-gray-500">{profile?.phone_number}</Text>
+        <Text className="text-sm text-gray-500">{phoneNumber}</Text>
       </View>
 
       <AccountSection />
@@ -87,7 +87,7 @@ export default function WorkerProfile() {
 }
 
 function AccountSection() {
-  const { profile, workerProfile } = useAuth();
+  const { profile, phoneNumber, workerProfile } = useAuth();
   const { t } = useLocale();
   const [isEditing, setIsEditing] = useState(false);
   const [fullName, setFullName] = useState('');
@@ -198,7 +198,7 @@ function AccountSection() {
       ) : (
         <>
           <Row icon="person-outline" label={t('profile.fullName')} value={profile?.full_name ?? '—'} />
-          <Row icon="call-outline" label={t('profile.phoneNumber')} value={profile?.phone_number ?? '—'} />
+          <Row icon="call-outline" label={t('profile.phoneNumber')} value={phoneNumber ?? '—'} />
           <View className="flex-row items-start justify-between py-3">
             <View className="flex-1 pr-2">
               <View className="flex-row items-center">

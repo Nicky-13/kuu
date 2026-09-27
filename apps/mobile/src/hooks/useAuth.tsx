@@ -6,6 +6,8 @@ import { supabase } from '../lib/supabase';
 interface AuthContextValue {
   session: Session | null;
   profile: Profile | null;
+  /** The signed-in user's own number (profile_private, owner-only) — not on Profile because profiles is readable by every user. */
+  phoneNumber: string | null;
   workerProfile: WorkerProfile | null;
   isLoading: boolean;
   signUp: (input: SignUpInput, captchaToken?: string) => Promise<{ error: string | null }>;
@@ -27,15 +29,18 @@ function toEmail(identifier: string): string {
 export function AuthProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [phoneNumber, setPhoneNumber] = useState<string | null>(null);
   const [workerProfile, setWorkerProfile] = useState<WorkerProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   const fetchProfile = async (userId: string) => {
-    const [{ data: profileData }, { data: workerData }] = await Promise.all([
+    const [{ data: profileData }, { data: privateData }, { data: workerData }] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', userId).single(),
+      supabase.from('profile_private').select('phone_number').eq('id', userId).maybeSingle(),
       supabase.from('worker_profiles').select('*').eq('id', userId).maybeSingle(),
     ]);
     setProfile(profileData ?? null);
+    setPhoneNumber(privateData?.phone_number ?? null);
     setWorkerProfile(workerData ?? null);
   };
 
@@ -55,6 +60,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         setTimeout(() => fetchProfile(nextSession.user.id), 0);
       } else {
         setProfile(null);
+        setPhoneNumber(null);
         setWorkerProfile(null);
       }
     });
@@ -66,6 +72,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     () => ({
       session,
       profile,
+      phoneNumber,
       workerProfile,
       isLoading,
       signUp: async ({ fullName, phoneNumber, email, password, role }, captchaToken) => {
@@ -94,7 +101,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         if (session?.user) await fetchProfile(session.user.id);
       },
     }),
-    [session, profile, workerProfile, isLoading]
+    [session, profile, phoneNumber, workerProfile, isLoading]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

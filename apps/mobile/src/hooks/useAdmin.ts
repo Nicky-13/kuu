@@ -1,9 +1,9 @@
-import type { Feedback, Job, JobPayoutWithDetails, JobStatus, Profile, WorkerProfile, WorkerVerification } from '@revo-fix/shared';
+import type { Feedback, Job, PrivateContact, JobPayoutWithDetails, JobStatus, Profile, WorkerProfile, WorkerVerification } from '@revo-fix/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 
-export type AdminWorker = WorkerProfile & { profile: Profile; verification: WorkerVerification | null };
-export type AdminUser = Profile & { worker_profile: WorkerProfile | null };
+export type AdminWorker = WorkerProfile & { profile: Profile & { private: PrivateContact | null }; verification: WorkerVerification | null };
+export type AdminUser = Profile & { private: PrivateContact | null; worker_profile: WorkerProfile | null };
 export type AdminJob = Job & {
   customer: Pick<Profile, 'full_name'> | null;
   worker: Pick<Profile, 'full_name'> | null;
@@ -23,7 +23,7 @@ export function usePendingWorkers() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('worker_profiles')
-        .select('*, profile:profiles(*), verification:worker_verification(*)')
+        .select('*, profile:profiles(*, private:profile_private(phone_number)), verification:worker_verification(*)')
         .eq('is_verified', false);
       if (error) throw error;
       return excludeDeletedProfiles((data ?? []) as unknown as AdminWorker[]);
@@ -37,7 +37,7 @@ export function useAllWorkers() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('worker_profiles')
-        .select('*, profile:profiles(*), verification:worker_verification(*)')
+        .select('*, profile:profiles(*, private:profile_private(phone_number)), verification:worker_verification(*)')
         .order('is_verified', { ascending: true });
       if (error) throw error;
       return excludeDeletedProfiles((data ?? []) as unknown as AdminWorker[]);
@@ -106,7 +106,7 @@ export function useAllPayouts() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('job_payouts')
-        .select('*, worker:profiles!job_payouts_worker_id_fkey(full_name, phone_number), job:jobs(category, materials_amount)')
+        .select('*, worker:profiles!job_payouts_worker_id_fkey(full_name, private:profile_private(phone_number)), job:jobs(category, materials_amount)')
         .order('paid_out_at', { ascending: true, nullsFirst: true })
         .order('created_at', { ascending: false });
       if (error) throw error;
@@ -217,7 +217,7 @@ export function useAllUsers(includeDeleted = false) {
     queryFn: async () => {
       let query = supabase
         .from('profiles')
-        .select('*, worker_profile:worker_profiles(*)')
+        .select('*, private:profile_private(phone_number), worker_profile:worker_profiles(*)')
         .order('created_at', { ascending: false });
       if (!includeDeleted) {
         query = query.is('deleted_at', null);

@@ -51,7 +51,6 @@ export interface Database {
         Row: {
           id: string;
           full_name: string;
-          phone_number: string;
           role: UserRole;
           avatar_url: string | null;
           created_at: string;
@@ -61,7 +60,6 @@ export interface Database {
         Insert: {
           id: string;
           full_name: string;
-          phone_number: string;
           role?: UserRole;
           avatar_url?: string | null;
           created_at?: string;
@@ -71,13 +69,21 @@ export interface Database {
         Update: {
           id?: string;
           full_name?: string;
-          phone_number?: string;
           role?: UserRole;
           avatar_url?: string | null;
           created_at?: string;
           deleted_at?: string | null;
           email_verified?: boolean;
         };
+        Relationships: [];
+      };
+      profile_private: {
+        Row: {
+          id: string;
+          phone_number: string;
+        };
+        Insert: never;
+        Update: never;
         Relationships: [];
       };
       worker_profiles: {
@@ -550,6 +556,11 @@ export type Profile = Database['public']['Tables']['profiles']['Row'];
 export type ProfileInsert = Database['public']['Tables']['profiles']['Insert'];
 export type ProfileUpdate = Database['public']['Tables']['profiles']['Update'];
 
+/** Embedded as `private:profile_private(phone_number)` in admin queries — RLS only returns it to the owner or an admin. */
+export interface PrivateContact {
+  phone_number: string;
+}
+
 export type WorkerProfile = Database['public']['Tables']['worker_profiles']['Row'];
 export type WorkerProfileInsert = Database['public']['Tables']['worker_profiles']['Insert'];
 export type WorkerProfileUpdate = Database['public']['Tables']['worker_profiles']['Update'];
@@ -581,7 +592,7 @@ export interface JobWithProfiles extends Job {
 
 /** Convenience shape for the admin payouts screen: a payout with its worker's name, payout method, and the job's category joined in. */
 export interface JobPayoutWithDetails extends JobPayout {
-  worker?: (Pick<Profile, 'full_name' | 'phone_number'> & { worker_profile?: { payout_info: Record<string, unknown> } | null }) | null;
+  worker?: (Pick<Profile, 'full_name'> & { private?: PrivateContact | null; worker_profile?: { payout_info: Record<string, unknown> } | null }) | null;
   job?: Pick<Job, 'category' | 'materials_amount'> | null;
 }
 
