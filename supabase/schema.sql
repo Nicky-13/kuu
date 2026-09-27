@@ -2964,3 +2964,75 @@ begin
     alter table public.profiles drop column phone_number;
   end if;
 end $$;
+
+-- -----------------------------------------------------------------------------
+-- 32. Reset table privileges to exactly what this file intends.
+--
+--    Supabase's default privileges give anon and authenticated ALL on every
+--    new public table. A column-level `grant select (a, b)` is ADDITIVE to
+--    that, so it never restricted anything: with the defaults still in place
+--    anon could read profiles.phone_number and worker_profiles.payout_info of
+--    verified workers (found by querying the live API with the anon key), and
+--    authenticated had full UPDATE on jobs / technician_services despite the
+--    column-limited grants above. RLS still limited which rows, but not which
+--    columns.
+--
+--    Fix: revoke everything from both roles, then re-issue every grant from
+--    the sections above. Row-level policies are unchanged.
+-- -----------------------------------------------------------------------------
+revoke all on all tables in schema public from anon, authenticated;
+alter default privileges in schema public revoke all on tables from anon, authenticated;
+
+-- anon (signed-out browsing: home, directory, technician page, open jobs)
+grant select (id, category, township, photo_url, status, created_at) on public.jobs to anon;
+grant select (id, skills, is_verified, is_available, rating_avg, total_jobs, coverage_townships, home_township)
+  on public.worker_profiles to anon;
+grant select (id, full_name, avatar_url) on public.profiles to anon;
+grant select (id, job_id, worker_id, customer_id, stars, comment, created_at) on public.ratings to anon;
+grant select on public.technician_services to anon;
+
+-- authenticated
+grant select, insert, update on public.profiles to authenticated;
+grant select, insert, update on public.worker_profiles to authenticated;
+grant select, insert on public.jobs to authenticated;
+grant update (worker_id, status, category, description, location_address, location_coords, payment_method, township, cancellation_reason)
+  on public.jobs to authenticated;
+grant select on public.payment_events to authenticated;
+grant select on public.job_payouts to authenticated;
+grant select on public.ratings to authenticated;
+grant select, insert, delete on public.saved_addresses to authenticated;
+grant select, insert, delete on public.technician_services to authenticated;
+grant update (zone_tier, category, title, description, price, is_active) on public.technician_services to authenticated;
+grant select, insert, update on public.worker_verification to authenticated;
+grant select on public.job_cancellation_events to authenticated;
+grant select on public.job_auto_releases to authenticated;
+grant select, insert, update, delete on public.push_tokens to authenticated;
+grant select, insert on public.feedback to authenticated;
+grant update (reviewed_at) on public.feedback to authenticated;
+grant select on public.profile_private to authenticated;
+
+-- job_messages has no direct client access after section 28 (no select policy,
+-- select/insert revoked), so a client-side UPDATE ... WHERE job_id = ... could
+-- never match a row. Marking a thread read goes through this instead.
+create or replace function public.mark_job_messages_read(p_job_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not exists (
+    select 1 from public.jobs j
+    where j.id = p_job_id and (j.customer_id = auth.uid() or j.worker_id = auth.uid())
+  ) then
+    raise exception 'not authorized';
+  end if;
+
+  update public.job_messages
+  set read_at = now()
+  where job_id = p_job_id and read_at is null and sender_id <> auth.uid();
+end;
+$$;
+
+revoke all on function public.mark_job_messages_read(uuid) from public;
+grant execute on function public.mark_job_messages_read(uuid) to authenticated;

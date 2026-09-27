@@ -111,12 +111,7 @@ export function useMarkJobRead(jobId: string) {
   return useMutation({
     mutationFn: async () => {
       if (!session?.user.id) return;
-      const { error } = await supabase
-        .from('job_messages')
-        .update({ read_at: new Date().toISOString() })
-        .eq('job_id', jobId)
-        .is('read_at', null)
-        .neq('sender_id', session.user.id);
+      const { error } = await supabase.rpc('mark_job_messages_read', { p_job_id: jobId });
       if (error) throw error;
     },
     onSuccess: () => {

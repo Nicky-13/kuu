@@ -532,6 +532,10 @@ export interface Database {
         Args: { p_job_id: string; p_body: string };
         Returns: { id: string; job_id: string; sender_id: string; body: string; read_at: string | null; created_at: string }[];
       };
+      mark_job_messages_read: {
+        Args: { p_job_id: string };
+        Returns: undefined;
+      };
       get_unread_job_ids: {
         Args: Record<string, never>;
         Returns: string[];
