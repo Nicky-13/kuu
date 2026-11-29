@@ -3036,3 +3036,68 @@ $$;
 
 revoke all on function public.mark_job_messages_read(uuid) from public;
 grant execute on function public.mark_job_messages_read(uuid) to authenticated;
+
+-- -----------------------------------------------------------------------------
+-- 33. Account deletion also clears data that only ever served the account
+--     holder.
+--
+--    delete_own_account (sections 18 and 31) anonymized the profile, phone,
+--    email and payout info and removed NRC data, but left behind rows that
+--    have no other party with a claim on them: saved addresses, push tokens,
+--    feedback, and the avatar file itself (only avatar_url was nulled — the
+--    object stayed in the public avatars bucket). Those are removed outright
+--    now. Jobs, chat messages, ratings and payment records stay, as before —
+--    they are the other party's record too — attached to "Deleted User".
+--
+--    Requires section 31 (profile_private). Same body as section 31's
+--    version plus the new deletes.
+-- -----------------------------------------------------------------------------
+create or replace function public.delete_own_account()
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_placeholder text;
+begin
+  if v_uid is null then
+    raise exception 'Not signed in';
+  end if;
+
+  v_placeholder := 'deleted-' || substr(v_uid::text, 1, 8);
+
+  update public.profiles
+  set full_name = 'Deleted User',
+      avatar_url = null,
+      deleted_at = now()
+  where id = v_uid;
+
+  update public.profile_private
+  set phone_number = v_placeholder
+  where id = v_uid;
+
+  update public.worker_profiles
+  set payout_info = '{}'::jsonb,
+      is_available = false
+  where id = v_uid;
+
+  delete from public.worker_verification where worker_id = v_uid;
+  delete from storage.objects
+  where bucket_id = 'nrc-documents' and (storage.foldername(name))[1] = v_uid::text;
+
+  delete from public.saved_addresses where customer_id = v_uid;
+  delete from public.push_tokens where user_id = v_uid;
+  delete from public.feedback where user_id = v_uid;
+  delete from storage.objects
+  where bucket_id = 'avatars' and (storage.foldername(name))[1] = v_uid::text;
+
+  update auth.users
+  set banned_until = '3000-01-01T00:00:00Z',
+      email = v_placeholder || '@deleted.revofix.local'
+  where id = v_uid;
+end;
+$$;
+
+grant execute on function public.delete_own_account() to authenticated;

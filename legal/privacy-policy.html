@@ -311,8 +311,8 @@
     <h1>Privacy Policy</h1>
     <dl class="meta">
       <div><dt>Effective date</dt><dd>25 August 2026</dd></div>
-      <div><dt>Last updated</dt><dd>25 August 2026</dd></div>
-      <div><dt>Applies to</dt><dd>The ကူ mobile app (iOS &amp; Android)</dd></div>
+      <div><dt>Last updated</dt><dd>28 November 2026</dd></div>
+      <div><dt>Applies to</dt><dd>The ကူ app on iOS, Android and the web</dd></div>
     </dl>
   </header>
 
@@ -375,7 +375,7 @@
 
         <h3>Account information</h3>
         <ul>
-          <li><strong>Full name</strong> and <strong>phone number</strong> (your primary sign-in identifier), or an email address if you sign up that way.</li>
+          <li><strong>Full name</strong>, <strong>phone number</strong> and <strong>email address</strong>. We send a one-time code to your email to confirm the account.</li>
           <li><strong>Password</strong> — handled by our authentication provider; we never see or store it in readable form.</li>
           <li><strong>Account type</strong> — customer, technician, or admin.</li>
           <li><strong>Profile photo</strong>, if you choose to add one.</li>
@@ -405,6 +405,14 @@
           <li>Chat messages sent between a customer and the technician assigned to that job.</li>
           <li>A star rating and optional written review left after a completed job.</li>
           <li>Addresses you choose to save to your account for faster booking next time.</li>
+          <li>If a job is cancelled, who cancelled it and the reason they gave.</li>
+        </ul>
+
+        <h3>Feedback and notifications</h3>
+        <ul>
+          <li><strong>Feedback</strong> you send from inside the app — the type (bug, suggestion, compliment or other) and your message, linked to your account so we can follow up.</li>
+          <li><strong>A push notification token</strong> for each device where you allow notifications, so we can alert you about job updates and new chat messages.</li>
+          <li>On the web version, your sign-in session and language choice are kept in your browser's local storage.</li>
         </ul>
 
         <div class="callout">
@@ -460,19 +468,23 @@
             <tbody>
               <tr>
                 <td><strong>Anyone browsing the app</strong>, signed in or not</td>
-                <td>Open job categories, townships, and photos with no customer name attached; technician names, photos, and public ratings.</td>
+                <td>Open job categories, townships, and photos with no customer name attached; verified technicians' names, photos, and ratings; and reviews of technicians, shown with the name of the customer who wrote them.</td>
+              </tr>
+              <tr>
+                <td><strong>Anyone signed in</strong></td>
+                <td>The name and profile photo on any account.</td>
               </tr>
               <tr>
                 <td><strong>The customer and technician on a specific job</strong></td>
-                <td>Each other's name and phone number once a job is accepted, the job's full details, and their shared chat thread.</td>
+                <td>Each other's name, the job's full details, and their shared chat thread. Each other's phone number is shown from when the technician accepts the job until it is cancelled or completed and paid.</td>
               </tr>
               <tr>
                 <td><strong>ကူ admins</strong></td>
-                <td>Account and job details as needed to verify technicians (including NRC review), resolve disputes, and keep the marketplace working — not routine browsing of private chats.</td>
+                <td>Account and job details as needed to verify technicians (including NRC review), resolve disputes, and keep the marketplace working. Admins are able to open a job's chat and read feedback you send, but do not routinely browse private chats.</td>
               </tr>
               <tr>
                 <td><strong>The public / other users generally</strong></td>
-                <td>Never your phone number, chat messages, saved addresses, or (for technicians) your NRC number or photo.</td>
+                <td>Never your phone number, email address, chat messages, saved addresses, or (for technicians) your NRC number or photo.</td>
               </tr>
             </tbody>
           </table>
@@ -482,11 +494,17 @@
       <section id="sharing">
         <div class="section-head"><span class="section-num">06</span><h2>Sharing with third parties</h2></div>
         <p>
-          ကူ is built on <strong>Supabase</strong>, which hosts our database, authentication,
-          file storage, and real-time chat infrastructure. We also use <strong>Twilio</strong> to
-          send the verification code when you sign up — your phone number is shared with Twilio
-          only to deliver that one message. Both process data on our behalf and under our
-          instructions — neither uses your information for their own purposes.
+          A small number of service providers process data on our behalf so the app can work:
+        </p>
+        <ul>
+          <li><strong>Supabase</strong> hosts our database, authentication, and file storage, including chat messages (which are stored encrypted).</li>
+          <li><strong>Our email provider</strong> (currently Google's Gmail service) receives your email address to deliver the sign-up verification code.</li>
+          <li><strong>Expo</strong>, and through it Apple's and Google's notification services, receives your device's push token and the text of each notification to deliver it to your phone.</li>
+          <li><strong>Cloudflare Turnstile</strong> may run on the sign-in and sign-up screens to block automated abuse. It receives technical information about your device and connection, such as your IP address.</li>
+        </ul>
+        <p>
+          If a technician taps the button to open a job's address in a maps app, that address is
+          sent to <strong>Google Maps</strong>.
         </p>
         <p>
           We do not currently use any third-party analytics or advertising services in the app. If
@@ -508,9 +526,11 @@
           You can delete your account from within the app at any time. When you do, we:
         </p>
         <ul>
-          <li>Replace your name, phone number, and profile photo with anonymized placeholders.</li>
+          <li>Replace your name, phone number, and email address with anonymized placeholders, and remove your profile photo.</li>
+          <li>Delete your saved addresses, push notification tokens, and any feedback you sent us.</li>
+          <li>For technicians, delete your NRC number and photo.</li>
           <li>Immediately block the account from signing in again.</li>
-          <li>Keep the underlying job and payment records intact — not linked back to your identity — because the other party on a job (a customer or technician) has a legitimate need to keep their own records of completed work.</li>
+          <li>Keep the underlying job records intact — including the job address, photos, chat messages, reviews and payment records, shown under the name "Deleted User" rather than yours — because the other party on a job (a customer or technician) has a legitimate need to keep their own records of completed work.</li>
         </ul>
         <p>
           We don't hard-delete job history on request, because doing so would erase the other
@@ -543,9 +563,10 @@
       <section id="security">
         <div class="section-head"><span class="section-num">10</span><h2>Security</h2></div>
         <p>
-          We use industry-standard measures — including access controls that restrict every user to
-          only their own data and the data of people they're actively transacting with — to protect
-          your information. No method of storage or transmission is perfectly secure, but we work to
+          We use industry-standard measures — including access controls that restrict each user to
+          their own data, the data of people they're actively transacting with, and the public
+          information described above — to protect your information. Chat messages are encrypted
+          where they are stored. No method of storage or transmission is perfectly secure, but we work to
           use practices appropriate to the sensitivity of what we hold.
         </p>
       </section>
