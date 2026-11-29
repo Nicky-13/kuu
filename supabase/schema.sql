@@ -58,6 +58,11 @@ create table if not exists public.profiles (
 
 comment on table public.profiles is 'Base identity/profile record for every user, regardless of role.';
 
+-- Added later (section 18) but declared here because profiles_update_own in
+-- section 5 references it and schema.sql runs top to bottom — on a fresh
+-- database that policy otherwise failed to create.
+alter table public.profiles add column if not exists deleted_at timestamptz;
+
 -- 2b. worker_profiles — extends profiles for role = worker.
 create table if not exists public.worker_profiles (
   id            uuid primary key references public.profiles (id) on delete cascade,
@@ -3101,3 +3106,244 @@ end;
 $$;
 
 grant execute on function public.delete_own_account() to authenticated;
+
+-- -----------------------------------------------------------------------------
+-- 34. Security review fixes. Run after sections 28-33.
+--
+--    34a. Signup could self-assign role 'admin'. handle_new_user cast whatever
+--         role the client put in signup metadata, so
+--         signUp({ options: { data: { role: 'admin' } } }) produced a real
+--         admin (all phone numbers, NRC photos, chats). Only 'worker' is
+--         honoured now; anything else becomes 'customer'. Admins are still
+--         promoted by hand in the SQL editor.
+--    34b. A customer (no worker_profiles row) could INSERT their own row with
+--         is_verified = true — the update policy pinned that column, the
+--         insert policy didn't.
+--    34c. Jobs could be moved to any status / any worker by a direct UPDATE.
+--         A customer could set worker_id to ANY user's id plus status
+--         'assigned' on their own job and then read that user's phone number
+--         through get_job_contact, which defeated section 31. A worker could
+--         also mark a job 'completed' without complete_job_with_price.
+--         guard_job_client_updates now allows only the moves the app makes.
+--    34d. Internal SECURITY DEFINER helpers were callable through the API.
+--         Supabase's default privileges grant EXECUTE on new functions to anon
+--         and authenticated directly, so `revoke ... from public` alone left
+--         them exposed: notify_push (send any push text to any user),
+--         _job_messages_encryption_key (the chat key) and friends.
+-- -----------------------------------------------------------------------------
+
+-- 34a ------------------------------------------------------------------------
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_role public.user_role := case
+    when new.raw_user_meta_data ->> 'role' = 'worker' then 'worker'::public.user_role
+    else 'customer'::public.user_role
+  end;
+begin
+  insert into public.profiles (id, full_name, role)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data ->> 'full_name', 'New User'),
+    v_role
+  )
+  on conflict (id) do nothing;
+
+  insert into public.profile_private (id, phone_number)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data ->> 'phone_number', new.phone, new.id::text)
+  )
+  on conflict (id) do nothing;
+
+  if v_role = 'worker' then
+    insert into public.worker_profiles (id)
+    values (new.id)
+    on conflict (id) do nothing;
+  end if;
+
+  return new;
+end;
+$$;
+
+-- 34b ------------------------------------------------------------------------
+drop policy if exists "worker_profiles_insert_own" on public.worker_profiles;
+create policy "worker_profiles_insert_own"
+  on public.worker_profiles for insert
+  to authenticated
+  with check (
+    public.is_admin()
+    or (
+      id = auth.uid()
+      and is_verified = false
+      and suspended_at is null
+      and coalesce(total_jobs, 0) = 0
+      and rating_avg is not distinct from 5.00
+      and exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'worker')
+    )
+  );
+
+-- 34c ------------------------------------------------------------------------
+-- complete_job_with_price is the only sanctioned way to reach 'completed'. It
+-- marks the transaction so the guard below can tell it apart from a direct
+-- client UPDATE (clients can't call set_config through the API). Same body as
+-- section 22 plus that one line.
+create or replace function public.complete_job_with_price(p_job_id uuid, p_amount numeric, p_materials_amount numeric default 0)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_job public.jobs;
+  v_diagnostic_fee numeric;
+begin
+  select * into v_job from public.jobs where id = p_job_id for update;
+
+  if v_job.id is null then
+    raise exception 'Job not found';
+  end if;
+  if v_job.worker_id <> auth.uid() then
+    raise exception 'Only the assigned worker can complete this job';
+  end if;
+  if v_job.status <> 'in_progress' then
+    raise exception 'Job must be in progress to mark it completed';
+  end if;
+  if p_amount <= 0 then
+    raise exception 'Enter the final price before marking the job completed';
+  end if;
+  if p_materials_amount < 0 then
+    raise exception 'Materials cost can''t be negative';
+  end if;
+
+  if v_job.service_id is not null then
+    select price into v_diagnostic_fee
+    from public.technician_services
+    where id = v_job.service_id and is_diagnostic_fee = true;
+
+    if v_diagnostic_fee is not null and p_amount < v_diagnostic_fee then
+      raise exception 'Final price can''t be less than the diagnostic fee already quoted for this visit (%.2f MMK)', v_diagnostic_fee;
+    end if;
+  end if;
+
+  perform set_config('kuu.completing_job', p_job_id::text, true);
+
+  update public.jobs
+  set status = 'completed',
+      estimated_amount = p_amount + p_materials_amount,
+      materials_amount = p_materials_amount,
+      updated_at = now()
+  where id = p_job_id;
+
+  perform set_config('kuu.completing_job', '', true);
+end;
+$$;
+
+grant execute on function public.complete_job_with_price(uuid, numeric, numeric) to authenticated;
+
+-- Allowed moves for a signed-in, non-admin user (the cron job, the SQL editor
+-- and the service role have no auth.uid() and are not restricted):
+--   customer: edit details while 'requested'; cancel any time before 'completed'
+--   worker:   accept (requested -> assigned, taking an open job or one booked
+--             to them); decline a job booked to them (requested -> cancelled);
+--             move forward assigned -> on_the_way -> arrived -> in_progress;
+--             cancel from any of those
+--   'completed' only through complete_job_with_price
+create or replace function public.guard_job_client_updates()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_uid  uuid := auth.uid();
+  v_flow constant text[] := array['assigned', 'on_the_way', 'arrived', 'in_progress'];
+  v_from int;
+  v_to   int;
+begin
+  if v_uid is null or public.is_admin() then
+    return new;
+  end if;
+
+  if new.customer_id is distinct from old.customer_id then
+    raise exception 'A job''s customer can''t be changed';
+  end if;
+
+  if new.worker_id is distinct from old.worker_id then
+    if not (
+      old.worker_id is null
+      and new.worker_id = v_uid
+      and v_uid <> old.customer_id
+      and old.status = 'requested'
+      and new.status = 'assigned'
+    ) then
+      raise exception 'Not allowed to change who this job is assigned to';
+    end if;
+  end if;
+
+  if new.status is distinct from old.status then
+    if new.status = 'completed' then
+      if coalesce(current_setting('kuu.completing_job', true), '') <> new.id::text then
+        raise exception 'Complete the job with its final price instead';
+      end if;
+    elsif v_uid = old.customer_id then
+      if not (new.status = 'cancelled' and old.status <> 'completed') then
+        raise exception 'Not allowed to change this job''s status';
+      end if;
+    elsif v_uid = new.worker_id then
+      v_from := array_position(v_flow, old.status::text);
+      v_to := array_position(v_flow, new.status::text);
+      if not (
+        (old.status = 'requested' and new.status in ('assigned', 'cancelled'))
+        or (v_from is not null and new.status = 'cancelled')
+        or (v_from is not null and v_to is not null and v_to > v_from)
+      ) then
+        raise exception 'Not allowed to change this job''s status';
+      end if;
+    else
+      raise exception 'Not allowed to change this job''s status';
+    end if;
+  end if;
+
+  if (new.category, new.description, new.location_address, new.township, new.location_coords::text)
+     is distinct from
+     (old.category, old.description, old.location_address, old.township, old.location_coords::text) then
+    if not (v_uid = old.customer_id and old.status = 'requested') then
+      raise exception 'Job details can only be edited by the customer before a technician accepts';
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+-- Named to sort before jobs_enforce_status_transitions so it runs first.
+drop trigger if exists jobs_a_guard_client_updates on public.jobs;
+create trigger jobs_a_guard_client_updates
+  before update on public.jobs
+  for each row
+  execute function public.guard_job_client_updates();
+
+-- 34d ------------------------------------------------------------------------
+-- Internal helpers: only ever called from other SECURITY DEFINER functions,
+-- triggers or cron, all of which run as the owner and are unaffected.
+revoke execute on function public.notify_push(uuid, text, text, jsonb) from public, anon, authenticated;
+revoke execute on function public.release_stale_assigned_jobs() from public, anon, authenticated;
+revoke execute on function public._job_messages_encryption_key() from public, anon, authenticated;
+revoke execute on function public.encrypt_job_message_body(text) from public, anon, authenticated;
+revoke execute on function public.decrypt_job_message_body(bytea) from public, anon, authenticated;
+
+-- Signed-out visitors need no RPCs at all. is_admin() stays because the anon
+-- read policy on technician_services calls it.
+revoke execute on all functions in schema public from anon;
+grant execute on function public.is_admin() to anon, authenticated;
+
+-- AFTER RUNNING THIS SECTION, check for accounts that already used the holes:
+--   select id, full_name, created_at from public.profiles where role = 'admin';
+--   select wp.id, p.full_name, p.role, wp.is_verified
+--     from public.worker_profiles wp join public.profiles p on p.id = wp.id
+--     where p.role <> 'worker';
+-- Every admin row should be you; the second query should return nothing.
