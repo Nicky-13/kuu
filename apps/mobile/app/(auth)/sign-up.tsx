@@ -56,12 +56,18 @@ export default function SignUp() {
     const { data, error } = await supabase.auth.signUp({
       email: mail,
       password: pass,
-      options: { data: { full_name: name, phone_number: phone, role }, captchaToken: captchaToken ?? undefined },
+      options: {
+        // skills ride along in the signup metadata: with email confirmation
+        // on there is no session yet, so they can't be written to
+        // worker_profiles here — verify-email saves them once the code is
+        // accepted and the user is actually signed in.
+        data: { full_name: name, phone_number: phone, role, ...(role === 'worker' ? { skills } : {}) },
+        captchaToken: captchaToken ?? undefined,
+      },
     });
 
-    if (!error && data.user && role === 'worker') {
-      // The on_auth_user_created trigger seeds an empty worker_profiles row;
-      // fill in the skills the applicant selected above.
+    if (!error && data.session && data.user && role === 'worker') {
+      // Only reachable if email confirmation is turned off in Supabase.
       await supabase.from('worker_profiles').update({ skills }).eq('id', data.user.id);
     }
 
@@ -70,7 +76,10 @@ export default function SignUp() {
     setCaptchaToken(null);
     setCaptchaKey((k) => k + 1);
     if (error) {
-      alert(t('auth.signUpFailed'), error.message);
+      // The signup trigger's only realistic failure is the unique phone
+      // number, which Supabase reports as a generic database error.
+      const isDuplicate = /database error saving new user|already registered/i.test(error.message);
+      alert(t('auth.signUpFailed'), isDuplicate ? t('auth.accountMayExist') : error.message);
       return;
     }
 

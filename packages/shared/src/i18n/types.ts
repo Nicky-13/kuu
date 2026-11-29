@@ -97,6 +97,21 @@ export interface Dictionary {
     codeResentMessage: string;
     accountCreated: string;
     canNowSignIn: string;
+    accountMayExist: string;
+    verifyEmailFirst: string;
+    verifyEmailFirstMessage: string;
+    forgotPassword: string;
+    resetPassword: string;
+    resetSubtitle: string;
+    sendCode: string;
+    sendingCode: string;
+    resetCodeSubtitle: string;
+    newPassword: string;
+    saveNewPassword: string;
+    savingPassword: string;
+    couldNotResetPassword: string;
+    passwordUpdated: string;
+    passwordUpdatedMessage: string;
   };
   home: {
     welcome: string;

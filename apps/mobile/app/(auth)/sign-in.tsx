@@ -9,6 +9,7 @@ import { Text, TextInput } from '../../src/components/LocalizedText';
 import { TurnstileWidget } from '../../src/components/TurnstileWidget';
 import { useAuth } from '../../src/hooks/useAuth';
 import { useLocale } from '../../src/hooks/useLocale';
+import { supabase } from '../../src/lib/supabase';
 
 const TURNSTILE_SITE_KEY = process.env.EXPO_PUBLIC_TURNSTILE_SITE_KEY;
 
@@ -38,8 +39,21 @@ export default function SignIn() {
     // Turnstile tokens are single-use — remount to fetch a fresh one whether this succeeded or not.
     setCaptchaToken(null);
     setCaptchaKey((k) => k + 1);
-    if (error) alert(t('auth.signInFailed'), error);
-    else router.replace(redirectTo || '/');
+    if (!error) {
+      router.replace(redirectTo || '/');
+      return;
+    }
+    // Signed up but never entered the emailed code (closed the app, lost the
+    // screen): send a fresh code and take them back to the verify step
+    // instead of dead-ending on a raw "Email not confirmed" error.
+    const email = result.data.identifier;
+    if (/not confirmed/i.test(error) && email.includes('@')) {
+      await supabase.auth.resend({ type: 'signup', email });
+      alert(t('auth.verifyEmailFirst'), t('auth.verifyEmailFirstMessage'));
+      router.push({ pathname: '/(auth)/verify-email', params: { email, redirectTo } });
+      return;
+    }
+    alert(t('auth.signInFailed'), error);
   };
 
   const captchaBlocking = !!TURNSTILE_SITE_KEY && !captchaToken;
@@ -87,6 +101,10 @@ export default function SignIn() {
             className="mb-1 rounded-2xl border border-gray-100 bg-white px-4 py-3 text-base shadow-sm shadow-gray-200"
           />
           {errors.password ? <Text className="mb-2 text-xs text-red-500">{errors.password}</Text> : null}
+
+          <Link href="/(auth)/forgot-password" className="mt-2 self-end text-sm font-semibold text-brand-600">
+            {t('auth.forgotPassword')}
+          </Link>
 
           {TURNSTILE_SITE_KEY ? (
             <View className="mt-3 items-center">

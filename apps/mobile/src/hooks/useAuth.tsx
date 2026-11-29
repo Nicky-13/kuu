@@ -98,7 +98,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
         await supabase.auth.signOut();
       },
       refreshProfile: async () => {
-        if (session?.user) await fetchProfile(session.user.id);
+        // Read the live session rather than the closed-over one, so a caller
+        // that only just signed in (e.g. right after verifyOtp) isn't a no-op.
+        const { data } = await supabase.auth.getSession();
+        if (data.session?.user) await fetchProfile(data.session.user.id);
       },
     }),
     [session, profile, phoneNumber, workerProfile, isLoading]
