@@ -8,6 +8,18 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 Deno.serve(async (req) => {
   try {
+    // Gateway JWT verification accepts ANY project JWT, including the public
+    // anon key — so without this check anyone could push arbitrary text to
+    // any user. Only the service-role key (what notify_push sends) may call.
+    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+    const bearer = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+    if (!serviceKey || bearer !== serviceKey) {
+      return new Response(JSON.stringify({ error: 'forbidden' }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
     const { user_id, title, body, data } = await req.json();
     if (!user_id || !title || !body) {
       return new Response(JSON.stringify({ error: 'user_id, title, and body are required' }), {

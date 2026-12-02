@@ -5,11 +5,13 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { alert } from '../../src/lib/alert';
 import { Text, TextInput } from '../../src/components/LocalizedText';
+import { useAuth } from '../../src/hooks/useAuth';
 import { useLocale } from '../../src/hooks/useLocale';
 import { supabase } from '../../src/lib/supabase';
 
 export default function VerifyEmail() {
   const { t } = useLocale();
+  const { refreshProfile } = useAuth();
   const { email: emailParam, redirectTo } = useLocalSearchParams<{ email?: string; redirectTo?: string }>();
   const [email] = useState(emailParam ?? '');
   const [token, setToken] = useState('');
@@ -26,24 +28,32 @@ export default function VerifyEmail() {
     }
     setError(null);
     setIsSubmitting(true);
-    const { error: verifyError } = await supabase.auth.verifyOtp({ email, token, type: 'signup' });
-    setIsSubmitting(false);
+    const { data, error: verifyError } = await supabase.auth.verifyOtp({ email, token, type: 'signup' });
 
     if (verifyError) {
+      setIsSubmitting(false);
       setError(t('auth.invalidCode'));
       return;
     }
 
+    // A technician's skills were chosen on the sign-up form before any
+    // session existed (see sign-up.tsx) — now that there is one, save them.
+    const pendingSkills: unknown = data.user?.user_metadata?.skills;
+    if (data.user && Array.isArray(pendingSkills) && pendingSkills.length > 0) {
+      await supabase
+        .from('worker_profiles')
+        .update({ skills: pendingSkills.filter((s): s is string => typeof s === 'string') })
+        .eq('id', data.user.id);
+      await refreshProfile();
+    }
+    setIsSubmitting(false);
+
     // supabase.auth.verifyOtp establishes a session on success — if we know
     // where the guest was headed, skip the "go sign in" detour and take them
     // straight there instead of dropping them on the generic home tab.
-    if (redirectTo) {
-      router.replace(redirectTo);
-      return;
-    }
-    alert(t('auth.accountCreated'), t('auth.canNowSignIn'), [
-      { text: t('common.ok'), onPress: () => router.replace('/(auth)/sign-in') },
-    ]);
+    // Otherwise the root index routes them to the right role's home — no
+    // need to make someone who is already signed in type their password again.
+    router.replace(redirectTo || '/');
   };
 
   const handleResend = async () => {
