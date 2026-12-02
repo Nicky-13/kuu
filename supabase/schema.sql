@@ -2547,7 +2547,7 @@ create or replace function public.encrypt_job_message_body(p_body text)
 returns bytea
 language sql
 security definer
-set search_path = public
+set search_path = public, extensions -- pgcrypto lives in the extensions schema on Supabase
 as $$
   select pgp_sym_encrypt(p_body, public._job_messages_encryption_key());
 $$;
@@ -2558,7 +2558,7 @@ create or replace function public.decrypt_job_message_body(p_body bytea)
 returns text
 language sql
 security definer
-set search_path = public
+set search_path = public, extensions -- pgcrypto lives in the extensions schema on Supabase
 as $$
   select pgp_sym_decrypt(p_body, public._job_messages_encryption_key());
 $$;
@@ -2568,9 +2568,19 @@ revoke all on function public.decrypt_job_message_body(bytea) from public;
 -- Backfill existing rows, then swap the column over.
 alter table public.job_messages add column if not exists body_encrypted bytea;
 
-update public.job_messages
-set body_encrypted = public.encrypt_job_message_body(body)
-where body_encrypted is null;
+-- Guarded so this section can be run again safely after the old body column
+-- has already been dropped.
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'job_messages' and column_name = 'body'
+  ) then
+    execute 'update public.job_messages
+             set body_encrypted = public.encrypt_job_message_body(body)
+             where body_encrypted is null';
+  end if;
+end $$;
 
 alter table public.job_messages alter column body_encrypted set not null;
 alter table public.job_messages drop column if exists body;
@@ -2627,7 +2637,8 @@ declare
   v_trimmed text;
   v_row     public.job_messages;
 begin
-  select * into v_job from public.jobs where id = p_job_id;
+  -- Qualified: a bare "id" is ambiguous with this function's own "id" output column.
+  select j.* into v_job from public.jobs j where j.id = p_job_id;
   if v_job.id is null or not (v_job.customer_id = auth.uid() or v_job.worker_id = auth.uid()) then
     raise exception 'not authorized';
   end if;
