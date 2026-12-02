@@ -3358,3 +3358,50 @@ grant execute on function public.is_admin() to anon, authenticated;
 --     from public.worker_profiles wp join public.profiles p on p.id = wp.id
 --     where p.role <> 'worker';
 -- Every admin row should be you; the second query should return nothing.
+
+-- -----------------------------------------------------------------------------
+-- 35. Push notifications no longer need a project API key in the database.
+--
+--    notify_push (section 26) read the service_role key out of app_settings
+--    and sent it as the bearer token to the send-push edge function. That
+--    kept a full-privilege key in a table, tied push delivery to the legacy
+--    JWT keys (retired by Supabase in early 2027), and meant rotating the key
+--    silently broke pushes. It now sends a dedicated random shared secret in
+--    an x-push-secret header instead; send-push checks it against its own
+--    PUSH_SHARED_SECRET function secret. The secret can do nothing except
+--    trigger a push.
+--
+--    ONE-TIME MANUAL SETUP (run once in the SQL editor with your own value;
+--    never commit the value):
+--      insert into public.app_settings (key, value)
+--      values ('push_shared_secret', '<same value as PUSH_SHARED_SECRET>')
+--      on conflict (key) do update set value = excluded.value;
+--      delete from public.app_settings where key = 'service_role_key';
+--    Until the insert runs, notify_push silently no-ops, as before.
+-- -----------------------------------------------------------------------------
+create or replace function public.notify_push(p_user_id uuid, p_title text, p_body text, p_data jsonb default '{}'::jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_url text;
+  v_secret text;
+begin
+  select value into v_url from public.app_settings where key = 'supabase_url';
+  select value into v_secret from public.app_settings where key = 'push_shared_secret';
+
+  if p_user_id is null or v_secret is null or v_secret = '' then
+    return;
+  end if;
+
+  perform net.http_post(
+    url := coalesce(v_url, 'https://eylohcgccdtmgzlnihft.supabase.co') || '/functions/v1/send-push',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', v_secret),
+    body := jsonb_build_object('user_id', p_user_id, 'title', p_title, 'body', p_body, 'data', p_data)
+  );
+end;
+$$;
+
+revoke execute on function public.notify_push(uuid, text, text, jsonb) from public, anon, authenticated;
