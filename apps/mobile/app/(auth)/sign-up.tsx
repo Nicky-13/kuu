@@ -104,7 +104,7 @@ export default function SignUp() {
         <LanguageSwitch />
       </View>
       <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
-        <View className="flex-1 justify-center px-6 pb-12 pt-4">
+        <View className="w-full max-w-md flex-1 self-center justify-center px-6 pb-12 pt-4">
           <Text className="mb-1 text-3xl font-bold text-brand-700">{t('auth.createAccount')}</Text>
           <Text className="mb-6 text-base text-gray-500">{t('auth.createAccountSubtitle')}</Text>
 

@@ -46,7 +46,8 @@ export function HomeScreen({ guest = false }: { guest?: boolean }) {
   const [search, setSearch] = useState('');
   const [showAll, setShowAll] = useState(false);
 
-  const columns = contentWidth >= 600 ? 5 : 4;
+  // 8 categories + "Other" = 9 tiles: one row on a desktop-width window.
+  const columns = contentWidth >= 1100 ? 9 : contentWidth >= 600 ? 5 : 4;
   const query = search.trim().toLowerCase();
   const filteredCategories = query
     ? SERVICE_CATEGORIES.filter((category) =>

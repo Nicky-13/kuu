@@ -96,7 +96,7 @@ export default function ForgotPassword() {
         <LanguageSwitch />
       </View>
       <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
-        <View className="flex-1 justify-center px-6 pb-12 pt-4">
+        <View className="w-full max-w-md flex-1 self-center justify-center px-6 pb-12 pt-4">
           <Text className="mb-1 text-3xl font-bold text-brand-700">{t('auth.resetPassword')}</Text>
           <Text className="mb-8 text-base text-gray-500">
             {step === 'email' ? t('auth.resetSubtitle') : t('auth.resetCodeSubtitle', { email })}
