@@ -1,19 +1,22 @@
 // Called only by Postgres (via pg_net, see notify_push in schema.sql section
-// 26), never directly by the app — the caller authenticates with the
-// service-role key, which also means default JWT verification just works
-// without any extra config here. Looks up the recipient's push tokens and
-// relays through Expo's push API (no Expo access token needed for basic
-// sends).
+// 35), never directly by the app. The caller proves itself with a dedicated
+// shared secret in the x-push-secret header — NOT with a Supabase API key —
+// so no privileged project key has to be stored in the database, and this
+// keeps working whichever key system (legacy JWT or sb_secret_) the project
+// uses. Deploy with `--no-verify-jwt`: the secret check below is the gate.
+//
+// Function secrets (set with `supabase secrets set`):
+//   PUSH_SHARED_SECRET  same random value as app_settings.push_shared_secret
+//   SB_SECRET_KEY       the project's secret API key (sb_secret_...), used to
+//                       read push_tokens; falls back to the legacy
+//                       SUPABASE_SERVICE_ROLE_KEY while that still exists
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 Deno.serve(async (req) => {
   try {
-    // Gateway JWT verification accepts ANY project JWT, including the public
-    // anon key — so without this check anyone could push arbitrary text to
-    // any user. Only the service-role key (what notify_push sends) may call.
-    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-    const bearer = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
-    if (!serviceKey || bearer !== serviceKey) {
+    const sharedSecret = Deno.env.get('PUSH_SHARED_SECRET');
+    const provided = req.headers.get('x-push-secret') ?? '';
+    if (!sharedSecret || provided !== sharedSecret) {
       return new Response(JSON.stringify({ error: 'forbidden' }), {
         status: 403,
         headers: { 'Content-Type': 'application/json' },
@@ -28,7 +31,8 @@ Deno.serve(async (req) => {
       });
     }
 
-    const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const adminKey = Deno.env.get('SB_SECRET_KEY') ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const supabase = createClient(Deno.env.get('SUPABASE_URL')!, adminKey);
     const { data: tokens, error } = await supabase.from('push_tokens').select('token').eq('user_id', user_id);
     if (error) throw error;
 
