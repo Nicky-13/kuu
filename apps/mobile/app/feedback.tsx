@@ -7,6 +7,7 @@ import { alert } from '../src/lib/alert';
 import { Text, TextInput } from '../src/components/LocalizedText';
 import { useSubmitFeedback } from '../src/hooks/useFeedback';
 import { useLocale } from '../src/hooks/useLocale';
+import { RoleGate } from '../src/components/RoleGate';
 
 const CATEGORY_ICONS: Record<FeedbackCategory, keyof typeof Ionicons.glyphMap> = {
   bug: 'bug-outline',
@@ -16,6 +17,14 @@ const CATEGORY_ICONS: Record<FeedbackCategory, keyof typeof Ionicons.glyphMap> =
 };
 
 export default function Feedback() {
+  return (
+    <RoleGate allow="signedIn">
+      <FeedbackScreen />
+    </RoleGate>
+  );
+}
+
+function FeedbackScreen() {
   const { t } = useLocale();
   const [category, setCategory] = useState<FeedbackCategory>('suggestion');
   const [message, setMessage] = useState('');

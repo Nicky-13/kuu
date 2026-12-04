@@ -1,9 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Tabs } from 'expo-router';
 import { FloatingTabBar } from '../../src/components/FloatingTabBar';
+import { RoleGate } from '../../src/components/RoleGate';
 import { useLocale } from '../../src/hooks/useLocale';
 
 export default function CustomerTabsLayout() {
+  return (
+    <RoleGate allow="customer">
+      <CustomerTabsLayoutInner />
+    </RoleGate>
+  );
+}
+
+function CustomerTabsLayoutInner() {
   const { t } = useLocale();
 
   return (
