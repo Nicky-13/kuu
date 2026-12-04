@@ -9,7 +9,8 @@
   "scripts": {
     "mobile": "npm run start --workspace=@revo-fix/mobile",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "lint": "npm run lint --workspaces --if-present"
+    "lint": "npm run lint --workspaces --if-present",
+    "build:web": "npm run build:web --workspace=@revo-fix/mobile"
   },
   "devDependencies": {
     "@react-native/js-polyfills": "0.74.87",
