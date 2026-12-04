@@ -74,7 +74,7 @@ export default function SignIn() {
         <LanguageSwitch />
       </View>
       <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
-        <View className="flex-1 justify-center px-6 pb-12 pt-4">
+        <View className="w-full max-w-md flex-1 self-center justify-center px-6 pb-12 pt-4">
           <View className="mb-4 h-14 w-14 items-center justify-center rounded-2xl bg-brand-500 shadow-md shadow-brand-700">
             <Ionicons name="construct" size={26} color="#ffffff" />
           </View>
