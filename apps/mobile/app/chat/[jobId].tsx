@@ -9,8 +9,17 @@ import { Text, TextInput } from '../../src/components/LocalizedText';
 import { useAuth } from '../../src/hooks/useAuth';
 import { useLocale } from '../../src/hooks/useLocale';
 import { isJobChatClosed, useJobChatInfo, useJobMessages, useMarkJobRead, useSendMessage } from '../../src/hooks/useMessages';
+import { RoleGate } from '../../src/components/RoleGate';
 
 export default function JobChat() {
+  return (
+    <RoleGate allow="signedIn">
+      <JobChatScreen />
+    </RoleGate>
+  );
+}
+
+function JobChatScreen() {
   const { t } = useLocale();
   const { session } = useAuth();
   const { jobId } = useLocalSearchParams<{ jobId: string }>();

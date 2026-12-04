@@ -1,9 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { FloatingTabBar } from '../../src/components/FloatingTabBar';
+import { RoleGate } from '../../src/components/RoleGate';
 import { useLocale } from '../../src/hooks/useLocale';
 
 export default function AdminTabsLayout() {
+  return (
+    <RoleGate allow="admin">
+      <AdminTabsLayoutInner />
+    </RoleGate>
+  );
+}
+
+function AdminTabsLayoutInner() {
   const { t } = useLocale();
 
   return (

@@ -3,9 +3,18 @@ import { Tabs } from 'expo-router';
 import { FloatingTabBar } from '../../src/components/FloatingTabBar';
 import { View } from 'react-native';
 import { VerificationBanner } from '../../src/components/VerificationBanner';
+import { RoleGate } from '../../src/components/RoleGate';
 import { useLocale } from '../../src/hooks/useLocale';
 
 export default function WorkerTabsLayout() {
+  return (
+    <RoleGate allow="worker">
+      <WorkerTabsLayoutInner />
+    </RoleGate>
+  );
+}
+
+function WorkerTabsLayoutInner() {
   const { t } = useLocale();
 
   return (

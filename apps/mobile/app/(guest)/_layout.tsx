@@ -23,7 +23,7 @@ export default function GuestTabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="jobs"
+        name="browse-jobs"
         options={{
           title: t('tabs.jobs'),
           tabBarIcon: ({ color, size }) => <Ionicons name="briefcase-outline" size={size} color={color} />,

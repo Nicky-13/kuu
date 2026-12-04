@@ -20,6 +20,7 @@ import { useCreateJob } from '../../src/hooks/useJobs';
 import { useLocale } from '../../src/hooks/useLocale';
 import { useSavedAddresses } from '../../src/hooks/useSavedAddresses';
 import { SERVICE_CATEGORY_COLORS } from '../../src/lib/categoryColors';
+import { RoleGate } from '../../src/components/RoleGate';
 
 const PAYMENT_METHODS: { id: PaymentMethod; icon: keyof typeof Ionicons.glyphMap }[] = [
   { id: 'cash', icon: 'cash-outline' },
@@ -29,6 +30,14 @@ const PAYMENT_METHODS: { id: PaymentMethod; icon: keyof typeof Ionicons.glyphMap
 ];
 
 export default function NewJob() {
+  return (
+    <RoleGate allow="signedIn">
+      <NewJobScreen />
+    </RoleGate>
+  );
+}
+
+function NewJobScreen() {
   const { t } = useLocale();
   const params = useLocalSearchParams<{ category?: string }>();
   const [category, setCategory] = useState(params.category ?? '');
