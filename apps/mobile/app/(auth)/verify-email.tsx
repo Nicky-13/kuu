@@ -1,26 +1,35 @@
 import { Ionicons } from "@expo/vector-icons";
 import { verifyEmailSchema } from "@revo-fix/shared";
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { alert } from "../../src/lib/alert";
 import { Text, TextInput } from "../../src/components/LocalizedText";
+import { TurnstileWidget } from "../../src/components/TurnstileWidget";
 import { useAuth } from "../../src/hooks/useAuth";
 import { useLocale } from "../../src/hooks/useLocale";
 import { supabase } from "../../src/lib/supabase";
 
+const TURNSTILE_SITE_KEY = process.env.EXPO_PUBLIC_TURNSTILE_SITE_KEY;
+
 export default function VerifyEmail() {
   const { t } = useLocale();
   const { refreshProfile } = useAuth();
-  const { email: emailParam, redirectTo } = useLocalSearchParams<{
+  const { email: emailParam, redirectTo, sendCode } = useLocalSearchParams<{
     email?: string;
     redirectTo?: string;
+    /** Set by sign-in when the account was never confirmed: email a fresh code on arrival. */
+    sendCode?: string;
   }>();
   const [email] = useState(emailParam ?? "");
   const [token, setToken] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isResending, setIsResending] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaKey, setCaptchaKey] = useState(0);
+  const captchaBlocking = !!TURNSTILE_SITE_KEY && !captchaToken;
+  const autoSent = useRef(false);
 
   const handleVerify = async () => {
     const result = verifyEmailSchema.safeParse({ email, token });
@@ -67,19 +76,36 @@ export default function VerifyEmail() {
     router.replace(redirectTo || "/");
   };
 
-  const handleResend = async () => {
+  const sendNewCode = async (sentTitle: string, sentMessage: string) => {
     setIsResending(true);
     const { error: resendError } = await supabase.auth.resend({
       type: "signup",
       email,
+      options: { captchaToken: captchaToken ?? undefined },
     });
     setIsResending(false);
+    // Turnstile tokens are single-use — remount to fetch a fresh one whether this succeeded or not.
+    setCaptchaToken(null);
+    setCaptchaKey((k) => k + 1);
     if (resendError) {
       alert(t("auth.couldNotSendCode"), resendError.message);
       return;
     }
-    alert(t("auth.codeResentTitle"), t("auth.codeResentMessage"));
+    alert(sentTitle, sentMessage);
   };
+
+  const handleResend = () => sendNewCode(t("auth.codeResentTitle"), t("auth.codeResentMessage"));
+
+  // The captcha token used to sign in is already spent, so sign-in can't send
+  // the code itself; it's sent from here as soon as this screen has a token.
+  useEffect(() => {
+    if (!sendCode || !email || captchaBlocking || autoSent.current) return;
+    autoSent.current = true;
+    // Drop the flag so refreshing the page on web doesn't send another email.
+    router.setParams({ sendCode: "" });
+    sendNewCode(t("auth.verifyEmailFirst"), t("auth.verifyEmailFirstMessage"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sendCode, email, captchaBlocking]);
 
   return (
     <View className="flex-1 bg-white">
@@ -123,9 +149,21 @@ export default function VerifyEmail() {
           </Text>
         </Pressable>
 
+        {TURNSTILE_SITE_KEY ? (
+          <View className="mt-6 items-center">
+            <TurnstileWidget
+              key={captchaKey}
+              siteKey={TURNSTILE_SITE_KEY}
+              onVerify={setCaptchaToken}
+              onExpire={() => setCaptchaToken(null)}
+              onError={() => setCaptchaToken(null)}
+            />
+          </View>
+        ) : null}
+
         <Pressable
           onPress={handleResend}
-          disabled={isResending}
+          disabled={isResending || captchaBlocking}
           className="mt-4 py-2 disabled:opacity-50"
         >
           <Text className="text-center text-sm font-semibold text-brand-600">

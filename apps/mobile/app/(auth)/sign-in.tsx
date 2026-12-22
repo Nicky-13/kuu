@@ -9,7 +9,6 @@ import { Text, TextInput } from '../../src/components/LocalizedText';
 import { TurnstileWidget } from '../../src/components/TurnstileWidget';
 import { useAuth } from '../../src/hooks/useAuth';
 import { useLocale } from '../../src/hooks/useLocale';
-import { supabase } from '../../src/lib/supabase';
 
 const TURNSTILE_SITE_KEY = process.env.EXPO_PUBLIC_TURNSTILE_SITE_KEY;
 
@@ -44,13 +43,11 @@ export default function SignIn() {
       return;
     }
     // Signed up but never entered the emailed code (closed the app, lost the
-    // screen): send a fresh code and take them back to the verify step
+    // screen): take them back to the verify step, which emails a fresh code,
     // instead of dead-ending on a raw "Email not confirmed" error.
     const email = result.data.identifier;
     if (/not confirmed/i.test(error) && email.includes('@')) {
-      await supabase.auth.resend({ type: 'signup', email });
-      alert(t('auth.verifyEmailFirst'), t('auth.verifyEmailFirstMessage'));
-      router.push({ pathname: '/(auth)/verify-email', params: { email, redirectTo } });
+      router.push({ pathname: '/(auth)/verify-email', params: { email, redirectTo, sendCode: '1' } });
       return;
     }
     alert(t('auth.signInFailed'), error);
